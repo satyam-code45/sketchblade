@@ -55,8 +55,15 @@ export default function SignUpForm() {
   };
 
   return (
-    <AuthCard title="Create your account" subtitle="Start drawing together for free">
-      <div className="space-y-4">
+    <AuthCard title="Create your account" subtitle="Free. You can be drawing in a minute.">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSubmit();
+        }}
+        className="space-y-4"
+      >
         <div className="space-y-1.5">
           <label className="text-sm font-medium">Name</label>
           <Input
@@ -99,14 +106,13 @@ export default function SignUpForm() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Confirm Password</label>
+          <label className="text-sm font-medium">Confirm password</label>
           <div className="relative">
             <Input
               type={showConfirm ? "text" : "password"}
               placeholder="Re-enter your password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
               className="pr-10"
             />
             <button
@@ -123,23 +129,23 @@ export default function SignUpForm() {
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <Button
-          className="w-full border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
-          onClick={handleSubmit}
+          className="w-full"
+          type="submit"
           disabled={loading}
         >
-          {loading ? "Creating account…" : "Create Account"}
+          {loading ? "Creating account…" : "Create account"}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
           <Link
             href="/sign-in"
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
           >
-            Sign In
+            Sign in
           </Link>
         </p>
-      </div>
+      </form>
     </AuthCard>
   );
 }

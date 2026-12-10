@@ -26,10 +26,10 @@ export default function ThemeToggle({ onToggle }: { onToggle?: () => void }) {
   return (
     <button
       onClick={toggle}
-      className="p-2 rounded-lg hover:bg-accent transition-colors text-foreground"
+      className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
     >
-      {isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+      {isDark ? <Sun className="size-[18px]" strokeWidth={1.5} /> : <Moon className="size-[18px]" strokeWidth={1.5} />}
     </button>
   );
 }

@@ -43,8 +43,15 @@ export default function SignInForm() {
   };
 
   return (
-    <AuthCard title="Welcome back" subtitle="Sign in to your SketchBlade account">
-      <div className="space-y-4">
+    <AuthCard title="Sign in" subtitle="Pick up the boards you left.">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSubmit();
+        }}
+        className="space-y-4"
+      >
         <div className="space-y-1.5">
           <label className="text-sm font-medium">Email</label>
           <Input
@@ -52,7 +59,6 @@ export default function SignInForm() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
           />
         </div>
 
@@ -61,7 +67,7 @@ export default function SignInForm() {
             <label className="text-sm font-medium">Password</label>
             <Link
               href="/forgot-password"
-              className="text-xs text-primary hover:underline"
+              className="text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
             >
               Forgot password?
             </Link>
@@ -72,7 +78,6 @@ export default function SignInForm() {
               placeholder="Enter your password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
               className="pr-10"
             />
             <button
@@ -89,23 +94,23 @@ export default function SignInForm() {
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <Button
-          className="w-full border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
-          onClick={handleSubmit}
+          className="w-full"
+          type="submit"
           disabled={loading}
         >
-          {loading ? "Signing in…" : "Sign In"}
+          {loading ? "Signing in…" : "Sign in"}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">
           Don&apos;t have an account?{" "}
           <Link
             href="/sign-up"
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
           >
-            Sign Up
+            Create an account
           </Link>
         </p>
-      </div>
+      </form>
     </AuthCard>
   );
 }

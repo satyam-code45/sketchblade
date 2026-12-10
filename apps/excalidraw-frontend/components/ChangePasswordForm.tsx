@@ -69,8 +69,8 @@ export default function ChangePasswordForm() {
   if (success) {
     return (
       <AuthCard
-        title="Password updated!"
-        subtitle="Your password has been changed successfully"
+        title="Password changed"
+        subtitle="Use the new one next time you sign in."
       >
         <div className="space-y-5 text-center">
           <div className="flex justify-center">
@@ -80,7 +80,7 @@ export default function ChangePasswordForm() {
             Your new password is active. You&apos;re still signed in.
           </p>
           <Button
-            className="w-full border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
+            className="w-full"
             onClick={() => router.push("/")}
           >
             Back to Home
@@ -93,11 +93,18 @@ export default function ChangePasswordForm() {
   return (
     <AuthCard
       title="Change your password"
-      subtitle="Update your password to keep your account secure"
+      subtitle="You will need your current password."
     >
-      <div className="space-y-4">
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSubmit();
+        }}
+        className="space-y-4"
+      >
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Current Password</label>
+          <label className="text-sm font-medium">Current password</label>
           <div className="relative">
             <Input
               type={showCurrent ? "text" : "password"}
@@ -118,11 +125,11 @@ export default function ChangePasswordForm() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">New Password</label>
+          <label className="text-sm font-medium">New password</label>
           <div className="relative">
             <Input
               type={showNew ? "text" : "password"}
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="pr-10"
@@ -139,14 +146,13 @@ export default function ChangePasswordForm() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Confirm New Password</label>
+          <label className="text-sm font-medium">Confirm new password</label>
           <div className="relative">
             <Input
               type={showConfirm ? "text" : "password"}
               placeholder="Re-enter new password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
               className="pr-10"
             />
             <button
@@ -163,22 +169,22 @@ export default function ChangePasswordForm() {
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <Button
-          className="w-full border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
-          onClick={handleSubmit}
+          className="w-full"
+          type="submit"
           disabled={loading}
         >
-          {loading ? "Updating…" : "Update Password"}
+          {loading ? "Updating…" : "Update password"}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">
           <Link
             href="/"
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
           >
             Cancel
           </Link>
         </p>
-      </div>
+      </form>
     </AuthCard>
   );
 }

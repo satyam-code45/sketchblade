@@ -1,23 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Words from "./Words";
+import HeroBackdrop from "./HeroBackdrop";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import axios from "axios";
 import {
-  ArrowRight,
   Check,
   Copy,
   Eye,
   EyeOff,
   Lock,
   LogOut,
-  Pencil,
-  Plus,
-  Users,
   Github,
+  Search,
 } from "lucide-react";
+import BoardThumb, { useBoard } from "./BoardThumb";
 import { HTTP_BACKEND } from "@/config";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -32,9 +32,7 @@ interface Room {
   createdAt: string;
 }
 
-const LogoIcon = () => (
-  <Image src="/logo.png" alt="SketchBlade" width={40} height={40} className="rounded-xl" />
-);
+const LogoIcon = () => <Image src="/logo.png" alt="" width={32} height={32} className="rounded-lg" />;
 
 export default function Dashboard() {
   const router = useRouter();
@@ -60,6 +58,9 @@ export default function Dashboard() {
 
   const [copiedId, setCopiedId] = useState<number | string | null>(null);
   const [revealedPasswords, setRevealedPasswords] = useState<Set<number>>(new Set());
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = q ? rooms.filter((r) => (r.name ?? "").toLowerCase().includes(q) || r.slug.toLowerCase().includes(q)) : rooms;
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -101,6 +102,11 @@ export default function Dashboard() {
       );
       const { roomId, slug, password } = res.data;
       setCreatedRoom({ id: roomId, slug, name: trimmed, password: password ?? null });
+      // Show it in the grid straight away; the refetch below only confirms it.
+      setRooms((prev) => [
+        { id: roomId, slug, name: trimmed, adminId: "", password: password ?? null, createdAt: new Date().toISOString() },
+        ...prev.filter((r) => r.id !== roomId),
+      ]);
       setNewRoomName("");
       setNewRoomPassword("");
       // Refresh room list in background
@@ -155,359 +161,374 @@ export default function Dashboard() {
     router.push("/");
   };
 
-  const firstName = userName.split(" ")[0];
+  const fieldLabel = "mb-1.5 block text-sm text-muted-foreground";
+  const toggleBtn =
+    "absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* ── Header ── */}
-      <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-md">
+    <div className="paper relative isolate min-h-screen bg-background">
+      <HeroBackdrop app />
+      <header className="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2.5 font-semibold">
+          <Link href="/" className="flex items-center gap-2.5 text-[17px] font-medium">
             <LogoIcon />
-            <span>SketchBlade</span>
+            SketchBlade
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <a
               href="https://github.com/satyam-code45/sketchblade"
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-              title="View on GitHub"
+              className="hidden size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:flex"
+              aria-label="Source on GitHub"
             >
-              <Github className="size-4" />
+              <Github className="size-[18px]" strokeWidth={1.5} />
             </a>
             <ThemeToggle />
             {userName && (
-              <div
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary"
+              <span
+                className="mx-1 flex size-8 items-center justify-center rounded-full bg-muted text-sm font-medium"
                 title={userName}
               >
                 {userName[0]?.toUpperCase()}
-              </div>
+              </span>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={signOut}
-              className="gap-1.5 text-muted-foreground"
-            >
-              <LogOut className="size-4" />
-              <span className="hidden sm:inline">Sign Out</span>
+            <Button variant="ghost" size="sm" onClick={signOut} className="gap-1.5 text-muted-foreground">
+              <LogOut className="size-4" strokeWidth={1.5} />
+              <span className="hidden sm:inline">Sign out</span>
             </Button>
           </div>
         </div>
       </header>
 
-      {/* ── Main ── */}
       <main id="main" className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-
-        {/* Greeting */}
-        <div className="mb-10">
-          {!loadingRooms && (
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              {rooms.length === 0
-                ? "No rooms yet"
-                : `${rooms.length} room${rooms.length !== 1 ? "s" : ""} · SketchBlade`}
-            </div>
-          )}
-          <h1 className="text-3xl font-bold">
-            {firstName ? `Welcome back, ${firstName}!` : "Dashboard"}
+        <div className="mb-8 flex items-baseline justify-between gap-4">
+          <h1 className="text-[28px] leading-tight">
+            <Words text="Your rooms" onLoad />
           </h1>
-          <p className="mt-1 text-muted-foreground">
-            Create a new room or jump back into an existing one.
-          </p>
+          {!loadingRooms && (
+            <span className="sb-fade nums text-sm text-muted-foreground">
+              {rooms.length} {rooms.length === 1 ? "room" : "rooms"}
+            </span>
+          )}
         </div>
 
-        {/* ── Quick Actions ── */}
-        <div className="mb-12 grid gap-6 sm:grid-cols-2">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+          {/* New room and join: a narrow column on desktop, after the rooms on a phone. */}
+          <div className="order-2 space-y-6">
+            <section className="sb-rise rounded-2xl border border-border bg-card p-5" style={{ animationDelay: "200ms" }} aria-labelledby="new-room-h">
+              <h2 id="new-room-h" className="text-base tracking-normal">New room</h2>
 
-          {/* Create Room */}
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                <Plus className="size-5 text-primary" />
-              </div>
-              <div>
-                <h2 className="font-semibold">Create a Room</h2>
-                <p className="text-xs text-muted-foreground">
-                  Start a new collaborative session
-                </p>
-              </div>
-            </div>
-
-            {createdRoom ? (
-              /* Success state — show the room code */
-              <div className="space-y-3">
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
-                  <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                    Room &quot;{createdRoom.name}&quot; created!
+              {createdRoom ? (
+                <div className="mt-4 space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    <span className="text-foreground">{createdRoom.name}</span> is ready. Share the code to bring people in.
                   </p>
                   <div>
-                    <p className="mb-1.5 text-xs text-muted-foreground">Room code</p>
-                    <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm">
-                      <span className="flex-1 tracking-widest">{createdRoom.slug}</span>
+                    <span className={fieldLabel}>Room code</span>
+                    <div className="flex h-10 items-center gap-2 rounded-lg bg-muted pl-3 pr-1.5 font-mono text-sm">
+                      <span className="flex-1">{createdRoom.slug}</span>
                       <button
                         onClick={() => copyCode(createdRoom.slug)}
-                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        aria-label="Copy room code"
                       >
-                        {copiedId === createdRoom.slug
-                          ? <Check className="size-4 text-emerald-500" />
-                          : <Copy className="size-4" />}
+                        {copiedId === createdRoom.slug ? <Check className="size-4" /> : <Copy className="size-4" />}
                       </button>
                     </div>
                   </div>
                   {createdRoom.password && (
                     <div>
-                      <p className="mb-1.5 text-xs text-muted-foreground">Password</p>
-                      <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 font-mono text-sm">
-                        <span className="flex-1">
-                          {showCreatedPassword ? createdRoom.password : "••••••••"}
-                        </span>
+                      <span className={fieldLabel}>Password</span>
+                      <div className="flex h-10 items-center gap-2 rounded-lg bg-muted pl-3 pr-1.5 font-mono text-sm">
+                        <span className="flex-1">{showCreatedPassword ? createdRoom.password : "••••••••"}</span>
                         <button
                           onClick={() => setShowCreatedPassword((v) => !v)}
-                          className="text-muted-foreground hover:text-foreground transition-colors"
+                          className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          aria-label={showCreatedPassword ? "Hide password" : "Show password"}
                         >
                           {showCreatedPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>
                       </div>
                     </div>
                   )}
+                  <div className="flex gap-2">
+                    <Button className="flex-1" onClick={() => router.push(`/canvas/${createdRoom.id}`)}>
+                      Open room
+                    </Button>
+                    <Button variant="outline" onClick={() => setCreatedRoom(null)}>
+                      Another
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <Button
-                    className="flex-1 border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
-                    onClick={() => router.push(`/canvas/${createdRoom.id}`)}
-                  >
-                    Open Room <ArrowRight className="ml-1.5 size-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => setCreatedRoom(null)}
-                  >
-                    New Room
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              /* Create form */
-              <div className="space-y-3">
-                <div>
-                  <Input
-                    placeholder="Room name (e.g. Design Review)"
-                    value={newRoomName}
-                    maxLength={50}
-                    onChange={(e) => {
-                      setNewRoomName(e.target.value);
-                      setCreateError("");
-                    }}
-                    onKeyDown={(e) => e.key === "Enter" && createRoom()}
-                  />
-                </div>
-                <div className="relative">
-                  <Input
-                    type={showCreatePassword ? "text" : "password"}
-                    placeholder="Password (optional)"
-                    value={newRoomPassword}
-                    onChange={(e) => setNewRoomPassword(e.target.value)}
-                    className="pr-9"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowCreatePassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showCreatePassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
-                {createError && (
-                  <p className="text-xs text-destructive">{createError}</p>
-                )}
-                <Button
-                  className="w-full gap-2 border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
-                  onClick={createRoom}
-                  disabled={creating}
+              ) : (
+                <form
+                  className="mt-4 space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    createRoom();
+                  }}
                 >
-                  {creating ? "Creating…" : (
-                    <>Create Room <ArrowRight className="size-4" /></>
+                  <label className="block">
+                    <span className={fieldLabel}>Name</span>
+                    <Input
+                      placeholder="Design review"
+                      value={newRoomName}
+                      maxLength={50}
+                      onChange={(e) => {
+                        setNewRoomName(e.target.value);
+                        setCreateError("");
+                      }}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className={fieldLabel}>Password, optional</span>
+                    <span className="relative block">
+                      <Input
+                        type={showCreatePassword ? "text" : "password"}
+                        value={newRoomPassword}
+                        onChange={(e) => setNewRoomPassword(e.target.value)}
+                        className="pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCreatePassword((v) => !v)}
+                        className={toggleBtn}
+                        aria-label={showCreatePassword ? "Hide password" : "Show password"}
+                      >
+                        {showCreatePassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                      </button>
+                    </span>
+                  </label>
+                  {createError && (
+                    <p className="text-sm text-destructive" role="alert">
+                      {createError}
+                    </p>
                   )}
+                  <Button type="submit" className="w-full" disabled={creating}>
+                    {creating ? "Creating…" : "Create room"}
+                  </Button>
+                </form>
+              )}
+            </section>
+
+            <section className="sb-rise rounded-2xl border border-border bg-card p-5" style={{ animationDelay: "300ms" }} aria-labelledby="join-h">
+              <h2 id="join-h" className="text-base tracking-normal">Join a room</h2>
+              <form
+                className="mt-4 space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  joinRoom();
+                }}
+              >
+                <label className="block">
+                  <span className={fieldLabel}>Room code</span>
+                  <Input
+                    placeholder="abc12345"
+                    value={joinSlug}
+                    onChange={(e) => {
+                      setJoinSlug(e.target.value);
+                      setJoinError("");
+                    }}
+                    className="font-mono"
+                  />
+                </label>
+                <label className="block">
+                  <span className={fieldLabel}>Password, if it has one</span>
+                  <span className="relative block">
+                    <Input
+                      type={showJoinPassword ? "text" : "password"}
+                      value={joinPassword}
+                      onChange={(e) => {
+                        setJoinPassword(e.target.value);
+                        setJoinError("");
+                      }}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowJoinPassword((v) => !v)}
+                      className={toggleBtn}
+                      aria-label={showJoinPassword ? "Hide password" : "Show password"}
+                    >
+                      {showJoinPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </span>
+                </label>
+                {joinError && (
+                  <p className="text-sm text-destructive" role="alert">
+                    {joinError}
+                  </p>
+                )}
+                <Button type="submit" variant="outline" className="w-full" disabled={joining}>
+                  {joining ? "Joining…" : "Join"}
                 </Button>
-              </div>
-            )}
+              </form>
+            </section>
           </div>
 
-          {/* Join Room */}
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10">
-                <Users className="size-5 text-sky-600 dark:text-sky-400" />
+          {/* The rooms themselves: one list, one row each. */}
+          <section className="order-1" aria-label="Rooms">
+            {loadingRooms ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-[236px] rounded-2xl border border-border bg-card" />
+                ))}
               </div>
-              <div>
-                <h2 className="font-semibold">Join a Room</h2>
-                <p className="text-xs text-muted-foreground">
-                  Enter the room code shared with you
+            ) : rooms.length === 0 ? (
+              <div className="sb-rise rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+                <p className="font-medium">No rooms yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Create one, or join with a code someone shared with you.
                 </p>
               </div>
-            </div>
-            <div className="space-y-3">
-              <Input
-                placeholder="Room code (e.g. abc12345)"
-                value={joinSlug}
-                onChange={(e) => {
-                  setJoinSlug(e.target.value);
-                  setJoinError("");
-                }}
-                onKeyDown={(e) => e.key === "Enter" && joinRoom()}
-              />
-              <div className="relative">
-                <Input
-                  type={showJoinPassword ? "text" : "password"}
-                  placeholder="Password (if required)"
-                  value={joinPassword}
-                  onChange={(e) => {
-                    setJoinPassword(e.target.value);
-                    setJoinError("");
-                  }}
-                  onKeyDown={(e) => e.key === "Enter" && joinRoom()}
-                  className="pr-9"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowJoinPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  {showJoinPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-              {joinError && (
-                <p className="text-xs text-destructive">{joinError}</p>
-              )}
-              <Button
-                variant="outline"
-                className="w-full gap-2"
-                onClick={joinRoom}
-                disabled={joining}
-              >
-                {joining ? "Joining…" : (
-                  <>Join Room <ArrowRight className="size-4" /></>
+            ) : (
+              <>
+                {rooms.length > 3 && (
+                  <div className="relative mb-4">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
+                    <Input
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Search rooms"
+                      aria-label="Search rooms by name or code"
+                      className="pl-9"
+                    />
+                  </div>
                 )}
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* ── My Rooms ── */}
-        <div>
-          <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-xl font-semibold">My Rooms</h2>
-            {!loadingRooms && rooms.length > 0 && (
-              <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                {rooms.length}
-              </span>
+                {shown.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-border px-6 py-12 text-center text-sm text-muted-foreground">
+                    No room matches &ldquo;{query}&rdquo;
+                  </p>
+                ) : (
+                  <ul className="grid gap-4 sm:grid-cols-2">
+                    {shown.map((room, i) => (
+                      <RoomCard
+                        key={room.id}
+                        room={room}
+                        index={i}
+                        copied={copiedId === room.id}
+                        revealed={revealedPasswords.has(room.id)}
+                        onCopy={() => copyRoomId(room)}
+                        onOpen={() => router.push(`/canvas/${room.id}`)}
+                        onPrefetch={() => router.prefetch(`/canvas/${room.id}`)}
+                        onTogglePassword={() =>
+                          setRevealedPasswords((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(room.id)) next.delete(room.id);
+                            else next.add(room.id);
+                            return next;
+                          })
+                        }
+                      />
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
-          </div>
-
-          {loadingRooms ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-32 animate-pulse rounded-2xl border border-border bg-card"
-                />
-              ))}
-            </div>
-          ) : rooms.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-16 text-center">
-              <Pencil className="mb-3 size-10 text-muted-foreground/40" />
-              <p className="font-medium">No rooms yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Create your first room above to get started.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {rooms.map((room) => (
-                <div
-                  key={room.id}
-                  className="rounded-2xl border border-border bg-card p-5 transition-all hover:border-primary/30 hover:shadow-md"
-                >
-                  <div className="mb-4">
-                    <div className="flex items-start gap-2.5">
-                      <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                        <Pencil className="size-4 text-primary" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold">{room.name ?? room.slug}</p>
-                        <span className="font-mono text-xs text-muted-foreground tracking-wide">
-                          {room.slug}
-                        </span>
-                        <p className="mt-0.5 text-xs text-muted-foreground/70">
-                          {new Date(room.createdAt).toLocaleDateString(undefined, {
-                            year: "numeric",
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </p>
-                      </div>
-                    </div>
-                    {room.password && (
-                      <div className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-1.5">
-                        <Lock className="size-3 shrink-0 text-muted-foreground" />
-                        <span className="flex-1 font-mono text-xs">
-                          {revealedPasswords.has(room.id) ? room.password : "••••••••"}
-                        </span>
-                        <button
-                          onClick={() =>
-                            setRevealedPasswords((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(room.id)) { next.delete(room.id); } else { next.add(room.id); }
-                              return next;
-                            })
-                          }
-                          className="text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                          {revealedPasswords.has(room.id)
-                            ? <EyeOff className="size-3.5" />
-                            : <Eye className="size-3.5" />}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      className="flex-1 border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
-                      onClick={() => router.push(`/canvas/${room.id}`)}
-                    >
-                      Open
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1 gap-1.5"
-                      onClick={() => copyRoomId(room)}
-                    >
-                      {copiedId === room.id ? (
-                        <>
-                          <Check className="size-3 text-emerald-500" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="size-3" />
-                          Share Code
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          </section>
         </div>
       </main>
     </div>
+  );
+}
+
+// "3 hours ago", "yesterday", or the date once it is over a week old.
+function ago(iso: string) {
+  const ms = Date.now() - new Date(iso).getTime();
+  const min = Math.round(ms / 60000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} ${h === 1 ? "hour" : "hours"} ago`;
+  const d = Math.round(h / 24);
+  if (d === 1) return "yesterday";
+  if (d < 7) return `${d} days ago`;
+  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function RoomCard({
+  room,
+  index,
+  copied,
+  revealed,
+  onCopy,
+  onOpen,
+  onTogglePassword,
+  onPrefetch,
+}: {
+  room: Room;
+  index: number;
+  copied: boolean;
+  revealed: boolean;
+  onCopy: () => void;
+  onOpen: () => void;
+  onTogglePassword: () => void;
+  onPrefetch: () => void;
+}) {
+  const board = useBoard(room.id);
+  const [opening, setOpening] = useState(false);
+  const count = board !== "loading" && board ? board.shapes.length : null;
+
+  return (
+    <li
+      className={`sb-rise group relative flex flex-col overflow-hidden rounded-2xl border bg-card transition-[border-color,box-shadow,opacity] duration-200 hover:border-foreground/20 ${opening ? "border-foreground/30 opacity-70" : "border-border"} hover:shadow-[0_12px_32px_-16px_rgba(0,0,0,0.25)] focus-within:border-foreground/20`}
+      style={{ animationDelay: `${Math.min(index, 8) * 60 + 100}ms` }}
+    >
+      {/* The whole card opens the room; the small buttons below sit above this link. */}
+      <button
+        onClick={() => {
+          setOpening(true);
+          onOpen();
+        }}
+        onPointerEnter={onPrefetch}
+        onFocus={onPrefetch}
+        className="absolute inset-0 z-0 rounded-2xl"
+        aria-label={`Open ${room.name ?? room.slug}`}
+      />
+      <div
+        className="pointer-events-none h-[140px] border-b border-border p-3 text-foreground"
+        style={{
+          backgroundImage: "radial-gradient(circle, color-mix(in srgb, currentColor 10%, transparent) 1px, transparent 1px)",
+          backgroundSize: "14px 14px",
+        }}
+      >
+        <BoardThumb board={board} />
+      </div>
+      <div className="pointer-events-none flex flex-1 flex-col gap-3 p-4">
+        <div className="min-w-0">
+          <p className="truncate font-medium">{room.name ?? room.slug}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            <span className="font-mono">{room.slug}</span>
+            <span className="nums">{ago(room.createdAt)}</span>
+            {count !== null && count > 0 && (
+              <span className="nums">
+                {count} {count === 1 ? "shape" : "shapes"}
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="pointer-events-auto relative z-10 mt-auto flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="-ml-2 gap-1.5 text-muted-foreground" onClick={onCopy}>
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            {copied ? "Copied" : "Copy code"}
+          </Button>
+          {room.password && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="gap-1.5 text-muted-foreground"
+              onClick={onTogglePassword}
+              aria-label={revealed ? "Hide room password" : "Show room password"}
+            >
+              <Lock className="size-3.5" strokeWidth={1.5} />
+              <span className="font-mono">{revealed ? room.password : "Password"}</span>
+            </Button>
+          )}
+          <span className="ml-auto text-sm text-muted-foreground transition-colors group-hover:text-foreground">{opening ? "Opening" : "Open"}</span>
+        </div>
+      </div>
+    </li>
   );
 }

@@ -13,7 +13,7 @@ import AuthCard from "./AuthCard";
 export default function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [token, setToken] = useState(searchParams.get("token") ?? "");
+  const token = searchParams.get("token") ?? "";
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNew, setShowNew] = useState(false);
@@ -54,8 +54,8 @@ export default function ResetPasswordForm() {
   if (success) {
     return (
       <AuthCard
-        title="Password reset!"
-        subtitle="Your password has been updated successfully"
+        title="Password changed"
+        subtitle="Sign in with your new password."
       >
         <div className="space-y-5 text-center">
           <div className="flex justify-center">
@@ -65,10 +65,10 @@ export default function ResetPasswordForm() {
             You can now sign in with your new password.
           </p>
           <Button
-            className="w-full border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
+            className="w-full"
             onClick={() => router.push("/sign-in")}
           >
-            Go to Sign In
+            Go to sign in
           </Button>
         </div>
       </AuthCard>
@@ -78,26 +78,31 @@ export default function ResetPasswordForm() {
   return (
     <AuthCard
       title="Reset your password"
-      subtitle="Enter your reset token and choose a new password"
+      subtitle="Choose a new password for your account."
     >
-      <div className="space-y-4">
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">Reset Token</label>
-          <Input
-            type="text"
-            placeholder="Paste your reset token"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            className="font-mono text-sm"
-          />
-        </div>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSubmit();
+        }}
+        className="space-y-4"
+      >
+        {!token && (
+          <p className="text-sm text-muted-foreground" role="alert">
+            This page needs the link from your reset email.{" "}
+            <Link href="/forgot-password" className="font-medium text-foreground underline underline-offset-4">
+              Send a new one
+            </Link>
+          </p>
+        )}
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">New Password</label>
+          <label className="text-sm font-medium">New password</label>
           <div className="relative">
             <Input
               type={showNew ? "text" : "password"}
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="pr-10"
@@ -114,14 +119,13 @@ export default function ResetPasswordForm() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">Confirm New Password</label>
+          <label className="text-sm font-medium">Confirm new password</label>
           <div className="relative">
             <Input
               type={showConfirm ? "text" : "password"}
               placeholder="Re-enter your new password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
               className="pr-10"
             />
             <button
@@ -138,23 +142,23 @@ export default function ResetPasswordForm() {
         {error && <p className="text-sm text-destructive">{error}</p>}
 
         <Button
-          className="w-full border-0 bg-primary text-primary-foreground transition-all hover:brightness-110 active:scale-[0.99]"
-          onClick={handleSubmit}
+          className="w-full"
+          type="submit"
           disabled={loading}
         >
-          {loading ? "Resetting…" : "Reset Password"}
+          {loading ? "Resetting…" : "Set new password"}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">
-          Need a new token?{" "}
+          Link expired?{" "}
           <Link
             href="/forgot-password"
-            className="font-medium text-primary hover:underline"
+            className="font-medium text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
           >
-            Request one
+            Send a new one
           </Link>
         </p>
-      </div>
+      </form>
     </AuthCard>
   );
 }

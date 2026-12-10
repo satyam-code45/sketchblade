@@ -6,13 +6,13 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const description =
-  "Draw together in real-time. Create rooms, invite your team, and sketch simultaneously on a shared canvas.";
+  "Share a room and draw on one canvas live. Ask the assistant to sketch, review or edit the diagram.";
 
 export const metadata: Metadata = {
-  title: "SketchBlade — Real-time Collaborative Drawing",
+  title: "SketchBlade: a shared whiteboard with an assistant that draws",
   description,
   openGraph: {
-    title: "SketchBlade — Real-time Collaborative Drawing",
+    title: "SketchBlade: a shared whiteboard with an assistant that draws",
     description,
     type: "website",
     siteName: "SketchBlade",
@@ -21,8 +21,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport = { themeColor: [
-  { media: "(prefers-color-scheme: light)", color: "#fefefe" },
-  { media: "(prefers-color-scheme: dark)", color: "#1a1620" },
+  { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+  { media: "(prefers-color-scheme: dark)", color: "#141415" },
 ] };
 
 export default function RootLayout({
@@ -37,7 +37,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}>
         <a href="#main" className="skip-link">Skip to content</a>
         {children}
       </body>

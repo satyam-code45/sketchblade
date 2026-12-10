@@ -45,24 +45,25 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.995 0.002 293);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.541 0.281 293.009);
-  --primary-foreground: oklch(0.985 0.005 293);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.968 0.004 293);
-  --muted-foreground: oklch(0.552 0.012 293);
-  --accent: oklch(0.966 0.008 293);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.918 0.006 293);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.541 0.281 293.009);
+  /* Graphite ramp, one ink-blue accent. Hairlines are the text colour at 8%. */
+  --background: #fafafa;
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: oklch(0.5 0.16 262);
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #171717;
+  --muted: #f4f4f5;
+  --muted-foreground: #66666b;
+  --accent: #f0f0f1;
+  --accent-foreground: #171717;
+  --destructive: #dc2626;
+  --border: rgb(23 23 23 / 0.09);
+  --input: rgb(23 23 23 / 0.14);
+  --ring: oklch(0.5 0.16 262);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -79,24 +80,24 @@
 }
 
 .dark {
-  --background: oklch(0.152 0.008 293);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.203 0.01 293);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.203 0.01 293);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.646 0.235 293.5);
-  --primary-foreground: oklch(0.99 0.004 293);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.262 0.012 293);
-  --muted-foreground: oklch(0.712 0.018 293);
-  --accent: oklch(0.268 0.016 293);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.646 0.235 293.5);
+  --background: #141415;
+  --foreground: #ededed;
+  --card: #19191b;
+  --card-foreground: #ededed;
+  --popover: #19191b;
+  --popover-foreground: #ededed;
+  --primary: oklch(0.74 0.12 255);
+  --primary-foreground: #0f0f10;
+  --secondary: #232325;
+  --secondary-foreground: #ededed;
+  --muted: #232325;
+  --muted-foreground: #a1a1a6;
+  --accent: #232325;
+  --accent-foreground: #ededed;
+  --destructive: #e5484d;
+  --border: rgb(237 237 237 / 0.08);
+  --input: rgb(237 237 237 / 0.14);
+  --ring: oklch(0.74 0.12 255);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -131,6 +132,7 @@
 
 /* Large headings default to loose browser tracking and read soft. */
 h1, h2, h3 {
+  font-weight: 500;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
@@ -148,14 +150,40 @@ html {
   html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-/* Every focusable thing gets a visible ring, not just the ones we remembered. */
-:where(a, button, input, textarea, select, [tabindex]):focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* ── Board motion: strokes drawing themselves in, things arriving. One curve. ── */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes sb-draw { to { stroke-dashoffset: 0; } }
+@keyframes sb-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sb-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* pathLength="1" on the path makes one dash the whole stroke. */
+.sb-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sb-draw 700ms var(--ease-out) both; }
+.sb-fade { animation: sb-fade 400ms var(--ease-out) both; }
+.sb-rise { animation: sb-rise 420ms var(--ease-out) both; }
+/* Two collaborators' cursors arriving at where they are drawing. */
+@keyframes sb-asha {
+  0% { transform: translate(-106px, 6px); opacity: 0; }
+  10% { opacity: 1; }
+  30% { transform: translate(-74px, 10px); }
+  55% { transform: translate(-42px, 4px); }
+  80% { transform: translate(-14px, 14px); }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+@keyframes sb-ravi { from { transform: translate(70px, 44px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sb-asha { animation: sb-asha 1500ms var(--ease-out) 1300ms both; }
+.sb-ravi { animation: sb-ravi 1100ms var(--ease-out) 1900ms both; }
+
+/* Every focusable thing gets a visible ring, not just the ones we remembered.
+   In the base layer, so a component that draws its own focus style wins. */
+@layer base {
+  :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 /* Keyboard users need a way past the nav. */
@@ -179,4 +207,104 @@ html {
 body:has([data-app-shell]) {
   overflow: hidden;
   overscroll-behavior: none;
+}
+
+/* ── 3D: the hero board rests tilted and follows the pointer; its toolbar and
+   the assistant's card float above it. Desktop only, and still when asked. ── */
+.tilt { transition: transform 500ms var(--ease-out); }
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .tilt-stage { perspective: 1600px; }
+  .tilt {
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx, 6deg)) rotateY(var(--ry, -10deg));
+  }
+  .tilt .lift-1 { transform: translateZ(36px); }
+  .tilt .lift-2 { transform: translateZ(64px); }
+}
+
+/* The stack: four layers a stroke passes through, pulled apart in 3D. */
+.stack { perspective: 1400px; }
+.stack-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(58deg) rotateZ(-38deg);
+}
+.stack-plate {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(calc(var(--i) * var(--gap, 56px)));
+  transition: transform 500ms var(--ease-out), background-color 200ms, border-color 200ms;
+}
+.stack:hover { --gap: 76px; }
+@keyframes sb-travel {
+  0% { transform: translateZ(calc(2 * var(--gap, 56px))); opacity: 0; }
+  8% { opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translateZ(0); opacity: 0; }
+}
+.stack-dot { animation: sb-travel 2.8s var(--ease-out) infinite; }
+@media (prefers-reduced-motion: reduce) { .stack-dot { animation: none; opacity: 0; } }
+
+/* How it works: the name types itself in; the step bar fills while active. */
+@keyframes sb-type { from { max-width: 0; } to { max-width: 16ch; } }
+.sb-type { animation: sb-type 1200ms steps(15) 200ms both; }
+@keyframes sb-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.sb-bar { width: 100%; transform-origin: left; animation: sb-bar 3200ms linear both; }
+
+/* ── Backdrop: the page is a whiteboard. A faint dot grid everywhere, a
+   stronger one behind the hero that fades out, and a few pencil doodles. ── */
+.paper {
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 1.2px);
+  background-size: 24px 24px;
+}
+.hero-paper {
+  background-image:
+    radial-gradient(circle, color-mix(in srgb, var(--foreground) 20%, transparent) 1px, transparent 1.2px),
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 4%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px, 96px 96px, 96px 96px;
+  mask-image: radial-gradient(ellipse 75% 80% at 50% 35%, #000 35%, transparent 80%);
+}
+.doodle { color: color-mix(in srgb, var(--foreground) 22%, transparent); }
+
+
+/* ── Scroll reveals. ScrollReveal adds .reveal-ready to <html> and .in to each
+   element as it enters the view, so without scripting everything just shows. ── */
+@keyframes sb-word { from { opacity: 0; transform: translateY(0.45em); } to { opacity: 1; transform: none; } }
+.sb-words > span, .sb-words-load > span { display: inline-block; white-space: pre; }
+@media (prefers-reduced-motion: no-preference) {
+  .sb-words-load > span { animation: sb-word 700ms var(--ease-out) both; animation-delay: calc(var(--w) * 80ms + 100ms); }
+
+  .reveal-ready .sb-words > span {
+    opacity: 0;
+    transform: translateY(0.45em);
+    transition: opacity 600ms var(--ease-out), transform 700ms var(--ease-out);
+    transition-delay: calc(var(--w) * 70ms);
+  }
+  .reveal-ready .sb-words.in > span { opacity: 1; transform: none; }
+
+  /* Paragraphs and blocks: fade and rise, after the heading has started. */
+  .reveal-ready [data-reveal] {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 700ms var(--ease-out), transform 800ms var(--ease-out);
+    transition-delay: var(--delay, 150ms);
+  }
+  .reveal-ready [data-reveal].in { opacity: 1; transform: none; }
+
+  /* Lists and grids: children follow one after another. */
+  .reveal-ready [data-reveal-children] > * {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 600ms var(--ease-out), transform 700ms var(--ease-out);
+  }
+  .reveal-ready [data-reveal-children].in > * { opacity: 1; transform: none; }
+  [data-reveal-children] > :nth-child(2) { transition-delay: 90ms; }
+  [data-reveal-children] > :nth-child(3) { transition-delay: 180ms; }
+  [data-reveal-children] > :nth-child(4) { transition-delay: 270ms; }
+  [data-reveal-children] > :nth-child(5) { transition-delay: 360ms; }
+
+  /* Hand-drawn strokes draw themselves when they arrive. */
+  .reveal-ready .sb-draw-view { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1200ms var(--ease-out) 300ms; }
+  .reveal-ready .in .sb-draw-view, .reveal-ready .sb-draw-view.in { stroke-dashoffset: 0; }
 }
