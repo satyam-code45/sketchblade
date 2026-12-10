@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ message: "User already exists!" }, { status: 409 });
   }
 
-  const hashedPassword = await bcrypt.hash(parsed.data.password, 5);
+  const hashedPassword = await bcrypt.hash(parsed.data.password, 10);
   const user = await prismaClient.user.create({
     data: {
       name: parsed.data.name,
