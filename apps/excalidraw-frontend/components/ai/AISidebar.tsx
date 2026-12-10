@@ -27,28 +27,25 @@ export default function AISidebar({ game, roomId, open, onClose }: Props) {
   return (
     <aside
       aria-label="Assistant"
-      className="absolute right-0 top-0 z-40 flex h-full w-full flex-col sm:w-[380px] bg-background/80 shadow-[-8px_0_40px_-12px_oklch(0.15_0.04_293/0.5)] backdrop-blur-xl duration-200 animate-in slide-in-from-right-4"
+      className="absolute right-0 top-0 z-40 flex h-full w-full flex-col border-l border-border bg-background shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.25)] duration-200 animate-in slide-in-from-right-4 lg:w-[400px]"
     >
-      {/* 1px inner edge reads as refraction rather than a plain border */}
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-px bg-gradient-to-b from-white/12 via-white/5 to-transparent" />
-
-      <header className="flex items-center justify-between px-4 pb-3 pt-4">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border pl-4 pr-2">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
-            <Sparkles className="size-3.5" strokeWidth={2.25} />
+          <span className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background">
+            <Sparkles className="size-3.5" strokeWidth={2} />
           </span>
-          <div className="leading-none">
-            <h2 className="text-[13px] font-semibold tracking-tight">Assistant</h2>
-            <p className="mt-1 text-[11px] text-muted-foreground">Room {roomId}</p>
+          <div className="leading-tight">
+            <h2 className="text-[14px] font-medium">Assistant</h2>
+            <p className="text-[11px] text-muted-foreground">Everyone in the room sees this thread</p>
           </div>
         </div>
         <button
           onClick={onClose}
           title="Close panel"
           aria-label="Close panel"
-          className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95"
+          className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
-          <PanelRightClose className="size-4" />
+          <PanelRightClose className="size-4" strokeWidth={1.75} />
         </button>
       </header>
 

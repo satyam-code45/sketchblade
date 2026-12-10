@@ -449,7 +449,7 @@ export default function Canvas({
           {roomInfo ? (
             <>
               <div className="flex min-w-0 flex-col pr-0.5">
-                <span className="max-w-[140px] truncate text-sm font-semibold leading-tight">
+                <span className="max-w-[96px] truncate text-sm font-semibold leading-tight sm:max-w-[140px]">
                   {roomInfo.name ?? "Untitled Room"}
                 </span>
                 <span className="text-[11px] leading-tight text-muted-foreground">SketchBlade</span>
@@ -459,8 +459,9 @@ export default function Canvas({
                 onClick={copyCode}
                 className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 title="Copy room code"
+                aria-label={`Copy room code ${roomInfo.slug}`}
               >
-                <span className="font-mono tracking-wide">{roomInfo.slug}</span>
+                <span className="hidden font-mono tracking-wide sm:inline">{roomInfo.slug}</span>
                 {copied
                   ? <Check className="size-3 text-emerald-500" />
                   : <Copy className="size-3" />}
@@ -658,10 +659,10 @@ export default function Canvas({
 
       {/* ── Center: tool palette ── */}
       <div
-        className="absolute left-1/2 top-4 z-20 -translate-x-1/2 transition-[left] duration-200"
+        className={`absolute left-1/2 top-[4.25rem] z-20 -translate-x-1/2 transition-[left] duration-200 ${sidebar ? "" : "xl:top-4"}`}
         style={{ left: sidebar ? "calc(50% - 190px)" : undefined }}
       >
-        <div className="flex max-w-[calc(100vw-2rem)] items-center gap-0.5 overflow-x-auto rounded-xl border border-border/60 bg-background/90 p-1.5 shadow-lg backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex max-w-[calc(100vw-2rem)] items-center gap-0.5 overflow-x-auto rounded-xl [&_button]:shrink-0 [&>div]:shrink-0 border border-border/60 bg-background/90 p-1.5 shadow-lg backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {TOOL_GROUPS.map((group, gi) => (
             <React.Fragment key={gi}>
               {gi > 0 && <div className="mx-1 h-6 w-px bg-border/60" />}
@@ -746,7 +747,7 @@ export default function Canvas({
       {/* ── Top-right: presence + theme ── */}
       <div
         className={`absolute top-4 z-20 flex items-center gap-2 transition-[right] duration-200 ${
-          sidebar ? "right-4 sm:right-[calc(380px+1rem)]" : "right-4"
+          sidebar ? "right-4 lg:right-[calc(400px+1rem)]" : "right-4"
         }`}
       >
         {/* Online users — clickable dropdown */}
@@ -773,7 +774,7 @@ export default function Canvas({
                   </div>
                 )}
               </div>
-              <span className="text-xs font-medium text-muted-foreground">
+              <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
                 {onlineUsers.length === 1 ? "1 online" : `${onlineUsers.length} online`}
               </span>
               {/* Chevron */}
@@ -962,7 +963,7 @@ export default function Canvas({
 
       <div
         className={`absolute bottom-4 z-30 flex items-center gap-2 transition-[right] duration-200 ${
-          sidebar ? "right-4 sm:right-[calc(380px+1rem)]" : "right-4"
+          sidebar ? "right-4 lg:right-[calc(400px+1rem)]" : "right-4"
         }`}
       >
         <button
@@ -987,6 +988,7 @@ export default function Canvas({
         <button
           onClick={() => setSidebar((v) => !v)}
           title="Assistant"
+          aria-label="Assistant"
           className={`flex h-10 items-center gap-2 rounded-xl border border-border/60 px-3 text-sm font-medium shadow-lg backdrop-blur-md transition-colors ${
             sidebar ? "bg-primary text-primary-foreground" : "bg-background/90 hover:bg-accent"
           }`}

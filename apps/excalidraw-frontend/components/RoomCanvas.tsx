@@ -21,6 +21,14 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
   const router = useRouter();
   const [socket, setSocket]           = useState<WebSocket | null>(null);
   const [roomInfo, setRoomInfo]       = useState<RoomInfo | null>(null);
+  // Most joins finish in well under a second; only show the waiting card when
+  // one does not, so a fast join never flashes it.
+  const [slowJoin, setSlowJoin]       = useState(false);
+  useEffect(() => {
+    if (socket) { setSlowJoin(false); return; }
+    const t = setTimeout(() => setSlowJoin(true), 600);
+    return () => clearTimeout(t);
+  }, [socket]);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
 
   // Connect straight to the WebSocket with retry/backoff — deliberately NOT gated
@@ -136,36 +144,38 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
 
   if (!socket) {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-background px-4">
-        <div className="w-full max-w-sm rounded-2xl border border-border/60 bg-background/95 p-6 text-center shadow-xl backdrop-blur-md">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Wifi className="size-6 text-primary" />
+      <div
+        className="flex h-screen w-screen items-center justify-center bg-background px-4 text-foreground"
+        style={{
+          backgroundImage: "radial-gradient(circle, color-mix(in srgb, currentColor 10%, transparent) 1px, transparent 1px)",
+          backgroundSize: "20px 20px",
+        }}
+      >
+        {(slowJoin || hasFailedOnce) && (
+          <div className="sb-rise w-full max-w-sm rounded-2xl border border-border bg-card p-6" role="status">
+            <div className="flex items-center gap-3">
+              <span className="relative flex size-2.5">
+                <span className="absolute inset-0 animate-ping rounded-full bg-primary/40" />
+                <span className="relative size-2.5 rounded-full bg-primary" />
+              </span>
+              <h2 className="text-[15px] font-medium">{hasFailedOnce ? "Waking the server" : "Joining the room"}</h2>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {hasFailedOnce
+                ? "The realtime server sleeps when nobody is drawing. It can take up to a minute to start, and you will be dropped in as soon as it does."
+                : "Connecting to the other people in this room."}
+            </p>
+            {hasFailedOnce && (
+              <button
+                onClick={retryNow}
+                className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[13px] transition-colors hover:bg-accent"
+              >
+                <RefreshCw className="size-3.5" strokeWidth={1.75} />
+                Try again
+              </button>
+            )}
           </div>
-          <h2 className="text-base font-semibold">Connecting to room…</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {hasFailedOnce
-              ? "Our realtime server is waking up — this can take up to a minute on the free tier. Hang tight, you'll be dropped in automatically."
-              : "Checking connection…"}
-          </p>
-          <div className="mt-5 flex justify-center gap-1.5">
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className="h-2 w-2 rounded-full bg-primary animate-bounce"
-                style={{ animationDelay: `${i * 0.15}s` }}
-              />
-            ))}
-          </div>
-          {hasFailedOnce && (
-            <button
-              onClick={retryNow}
-              className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <RefreshCw className="size-3.5" />
-              Try again
-            </button>
-          )}
-        </div>
+        )}
       </div>
     );
   }

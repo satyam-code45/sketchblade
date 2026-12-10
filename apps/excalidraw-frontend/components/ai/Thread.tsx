@@ -185,24 +185,25 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
 
   return (
     <div className="flex h-full flex-col">
-      <div ref={listRef} className="flex-1 space-y-5 overflow-y-auto px-4 pb-4">
+      <div ref={listRef} className="flex-1 space-y-6 overflow-y-auto px-4 pb-6 pt-4">
         {turns.length === 0 && !busy && (
-          <div className="mt-8">
-            <div className="text-center">
-              <MessagesSquare className="mx-auto size-5 text-muted-foreground/60" strokeWidth={1.75} />
-              <p className="mt-2 text-[12px] font-medium">Ask for anything</p>
-              <p className="mx-auto mt-1 max-w-[34ch] text-[11px] leading-relaxed text-muted-foreground">
+          <div className="mt-6">
+            <div>
+              <MessagesSquare className="size-5 text-muted-foreground" strokeWidth={1.5} />
+              <p className="mt-3 text-[15px] font-medium">Ask about the board</p>
+              <p className="mt-1 max-w-[36ch] text-[13px] leading-relaxed text-muted-foreground">
                 Draw something new, get a critique, or change what is already there. Everyone in the room sees it.
               </p>
             </div>
-            <ul className="mt-5 space-y-1">
+            <ul className="mt-5 space-y-2">
               {EXAMPLES.map((e) => (
                 <li key={e}>
                   <button
                     onClick={() => send(e)}
-                    className="w-full rounded-lg px-2.5 py-2 text-left text-[12px] leading-snug text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="group flex w-full items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5 text-left text-[13px] leading-snug text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-accent/50 hover:text-foreground"
                   >
                     {e}
+                    <ArrowUp className="size-3.5 shrink-0 rotate-45 opacity-0 transition-opacity group-hover:opacity-100" strokeWidth={1.75} />
                   </button>
                 </li>
               ))}
@@ -211,65 +212,71 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
         )}
 
         {turns.map((t) => (
-          <article key={t.id}>
-            <div className="mb-1 flex items-center gap-1.5">
-              {t.who === "ai" && <Sparkles className="size-3 text-primary" strokeWidth={2.25} />}
-              <span className={`text-[11px] font-semibold ${t.who === "ai" ? "text-primary" : "text-foreground"}`}>
-                {t.name}
-              </span>
-            </div>
+          <article key={t.id} className={`sb-rise ${t.who === "you" ? "flex flex-col items-end" : ""}`}>
+            {t.who !== "you" && (
+              <div className="mb-1.5 flex items-center gap-2">
+                {t.who === "ai" ? (
+                  <span className="flex size-5 items-center justify-center rounded-md bg-foreground text-background">
+                    <Sparkles className="size-3" strokeWidth={2} />
+                  </span>
+                ) : (
+                  <span className="flex size-5 items-center justify-center rounded-full bg-accent text-[10px] font-medium">
+                    {t.name.slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="text-[12px] font-medium">{t.name}</span>
+                {t.streaming && <span className="text-[11px] text-muted-foreground">writing</span>}
+              </div>
+            )}
 
-            <div className={`text-pretty text-[13px] leading-relaxed [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 ${
-              t.who === "ai" ? "border-l-2 border-primary/25 pl-3 text-foreground/90" : "whitespace-pre-wrap text-foreground/80"
-            }`}>
+            <div
+              className={`text-pretty text-[14px] leading-relaxed [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 ${
+                t.who === "ai"
+                  ? "text-foreground"
+                  : t.who === "you"
+                    ? "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-accent px-3.5 py-2.5"
+                    : "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-md border border-border px-3.5 py-2.5"
+              }`}
+            >
               {t.who === "ai" ? <RichText value={t.text} /> : t.text}
             </div>
 
             {t.diagram && !t.pending && (
               <button
                 onClick={() => game?.centreOn(t.diagram!.centre)}
-                className="nums ml-3 mt-1.5 flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="nums -ml-2 mt-2 flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
-                <Crosshair className="size-3" /> {t.diagram.nodes} nodes · scroll to it
+                <Crosshair className="size-3.5" strokeWidth={1.75} /> Show on board
+                <span className="text-muted-foreground/70">{t.diagram.nodes} nodes</span>
               </button>
             )}
 
             {t.proposedShapes && t.pending && (
-              <div className="ml-3 mt-2 rounded-lg border border-primary/30 bg-primary/5 p-2.5">
-                <p className="nums text-[11px] text-muted-foreground">
-                  Outlined on the canvas below your work · {t.diagram?.nodes} nodes
+              <div className="mt-3 rounded-xl border border-border bg-card p-3">
+                <p className="text-[13px] font-medium">Proposed diagram</p>
+                <p className="nums mt-0.5 text-[12px] text-muted-foreground">
+                  {t.diagram?.nodes} nodes, outlined on the canvas below your work
                 </p>
-                <div className="mt-2 flex gap-1.5">
-                  <button
-                    onClick={() => resolve(t.id, true)}
-                    className="h-7 rounded-lg bg-primary px-3 text-[11px] font-medium text-primary-foreground transition-all hover:brightness-110 active:scale-95"
-                  >
-                    Place it
-                  </button>
-                  <button
-                    onClick={() => resolve(t.id, false)}
-                    className="h-7 rounded-lg border border-border/60 px-3 text-[11px] transition-colors hover:bg-accent"
-                  >
-                    Discard
-                  </button>
-                </div>
+                <Actions primary="Place it" onPrimary={() => resolve(t.id, true)} onDiscard={() => resolve(t.id, false)} />
               </div>
             )}
 
             {t.findings && (
-              <ul className="ml-3 mt-2 space-y-2">
+              <ul className="mt-3 space-y-2">
                 {t.findings.map((f, i) => (
-                  <li key={i}>
-                    <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide">
+                  <li key={i} className="rounded-xl border border-border bg-card p-3">
+                    <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
                       <span className={`size-1.5 rounded-full ${SEVERITY[f.severity]}`} />
-                      <span className="text-muted-foreground">{f.category}</span>
+                      <span className="capitalize">{f.severity}</span>
+                      <span className="text-border">/</span>
+                      <span>{f.category}</span>
                     </p>
-                    <p className="mt-0.5 text-[12px] font-medium leading-snug">{f.title}</p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{f.detail}</p>
+                    <p className="mt-1.5 text-[13px] font-medium leading-snug">{f.title}</p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">{f.detail}</p>
                     <button
                       onClick={() => send(f.suggestion)}
                       disabled={busy}
-                      className="mt-1 text-[11px] font-medium text-primary hover:underline disabled:opacity-40"
+                      className="mt-2.5 h-7 rounded-lg border border-border px-2.5 text-[12px] transition-colors hover:bg-accent disabled:opacity-40"
                     >
                       Fix it
                     </button>
@@ -279,77 +286,83 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
             )}
 
             {t.changes && (
-              <div className="ml-3 mt-2">
+              <div className="mt-3 rounded-xl border border-border bg-card p-3">
+                <p className="text-[13px] font-medium">
+                  {t.changes.length} {t.changes.length === 1 ? "change" : "changes"}
+                </p>
                 {t.changes.some((c) => c.status !== "applicable") && (
-                  <p className="mb-1.5 text-[11px] text-amber-500">
-                    {t.changes.filter((c) => c.status !== "applicable").length} skipped — the board moved while the AI was thinking.
+                  <p className="mt-0.5 text-[12px] text-amber-600 dark:text-amber-500">
+                    {t.changes.filter((c) => c.status !== "applicable").length} skipped, the board moved while the assistant was thinking
                   </p>
                 )}
-                <ul className="space-y-0.5">
+                <ul className="mt-2 space-y-1">
                   {t.changes.map((c, i) => (
-                    <li key={i} className={`text-[11px] ${c.status === "applicable" ? "text-muted-foreground" : "text-muted-foreground/50 line-through"}`}>
-                      {c.describe}
-                      {c.status !== "applicable" && <span className="ml-1 no-underline">({STATUS_NOTE[c.status]})</span>}
+                    <li
+                      key={i}
+                      className={`flex gap-2 text-[12px] leading-snug ${c.status === "applicable" ? "text-muted-foreground" : "text-muted-foreground/50 line-through"}`}
+                    >
+                      <span className="mt-[7px] size-1 shrink-0 rounded-full bg-current" />
+                      <span>
+                        {c.describe}
+                        {c.status !== "applicable" && <span className="ml-1">({STATUS_NOTE[c.status]})</span>}
+                      </span>
                     </li>
                   ))}
                 </ul>
-                {t.pending && (
-                  <div className="mt-2 flex gap-1.5">
-                    <button
-                      onClick={() => resolve(t.id, true)}
-                      className="h-7 rounded-lg bg-primary px-3 text-[11px] font-medium text-primary-foreground transition-all hover:brightness-110 active:scale-95"
-                    >
-                      Apply
-                    </button>
-                    <button
-                      onClick={() => resolve(t.id, false)}
-                      className="h-7 rounded-lg border border-border/60 px-3 text-[11px] transition-colors hover:bg-accent"
-                    >
-                      Discard
-                    </button>
-                  </div>
-                )}
+                {t.pending && <Actions primary="Apply" onPrimary={() => resolve(t.id, true)} onDiscard={() => resolve(t.id, false)} />}
               </div>
             )}
           </article>
         ))}
 
         {busy && (
-          <div className="flex items-center gap-1.5 pl-3">
-            <span className="size-1.5 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.3s]" />
-            <span className="size-1.5 animate-bounce rounded-full bg-primary/60 [animation-delay:-0.15s]" />
-            <span className="size-1.5 animate-bounce rounded-full bg-primary/60" />
+          <div className="flex items-center gap-2 text-[12px] text-muted-foreground" role="status">
+            <span className="flex size-5 items-center justify-center rounded-md bg-foreground text-background">
+              <Sparkles className="size-3" strokeWidth={2} />
+            </span>
+            Thinking
+            <span className="flex gap-0.5" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="size-1 animate-[sb-fade_900ms_ease-in-out_infinite_alternate] rounded-full bg-current" style={{ animationDelay: `${i * 150}ms` }} />
+              ))}
+            </span>
           </div>
         )}
       </div>
 
       <div className="px-4 pb-4">
-        <div className="rounded-xl border border-border/60 bg-card/40 p-1 transition-colors focus-within:border-primary/40">
+        <div className="rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[border-color,box-shadow] duration-150 focus-within:border-foreground/25 focus-within:shadow-[0_0_0_4px_color-mix(in_srgb,var(--ring)_14%,transparent)]">
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); }
             }}
-            placeholder="Draw something, ask about the board, or request a change…"
+            placeholder="Ask the assistant"
             rows={2}
             aria-label="Message the assistant"
-            className="w-full resize-none bg-transparent px-2.5 py-2 text-[13px] leading-relaxed outline-none placeholder:text-muted-foreground/60"
+            className="block max-h-40 min-h-[64px] w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-[14px] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted-foreground"
           />
-          <div className="flex items-center justify-between gap-2 pb-1 pl-2.5 pr-1">
-            <span className="text-[10px] text-muted-foreground">Enter to send</span>
+          <div className="flex items-center justify-between gap-2 px-2 pb-2 pl-3.5">
+            <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <kbd className="rounded border border-border bg-background px-1 font-sans text-[10px] leading-4">Enter</kbd>
+              to send
+              <span className="mx-1 text-border">/</span>
+              <kbd className="rounded border border-border bg-background px-1 font-sans text-[10px] leading-4">Shift Enter</kbd>
+              new line
+            </span>
             <button
               onClick={() => send()}
               disabled={busy || draft.trim().length === 0}
               title="Send"
               aria-label="Send"
-              className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-all duration-200 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 disabled:opacity-40 disabled:active:scale-100"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-foreground text-background transition-[background-color,color,transform] duration-150 hover:bg-foreground/85 active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:active:scale-100"
             >
-              <ArrowUp className="size-4" strokeWidth={2.25} />
+              <ArrowUp className="size-4" strokeWidth={2} />
             </button>
           </div>
         </div>
-        <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+        <p className="mt-2 px-1 text-[11px] leading-relaxed text-muted-foreground">
           Runs on your key. Changes are proposed, never applied without you.
         </p>
       </div>
@@ -407,4 +420,20 @@ function RichText({ value }: { value: string }) {
   }
   flush();
   return <>{blocks}</>;
+}
+
+function Actions({ primary, onPrimary, onDiscard }: { primary: string; onPrimary: () => void; onDiscard: () => void }) {
+  return (
+    <div className="mt-3 flex gap-2">
+      <button
+        onClick={onPrimary}
+        className="h-8 rounded-lg bg-primary px-3 text-[12px] font-medium text-primary-foreground transition-[background-color,transform] hover:bg-primary/90 active:scale-[0.97]"
+      >
+        {primary}
+      </button>
+      <button onClick={onDiscard} className="h-8 rounded-lg border border-border px-3 text-[12px] transition-colors hover:bg-accent">
+        Discard
+      </button>
+    </div>
+  );
 }

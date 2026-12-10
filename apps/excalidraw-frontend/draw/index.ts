@@ -746,7 +746,11 @@ export class Game {
   }
 
   private sendErase(ids: string[]) {
-    this.sendErase(ids);
+    this.socket.send(JSON.stringify({
+      type: "board",
+      roomId: Number(this.roomId),
+      message: JSON.stringify({ erase: ids }),
+    }));
   }
 
   destory() {
