@@ -786,9 +786,11 @@ export class Game {
   }
 
   destory() {
-    this.canvas.removeEventListener("mousedown",  this.mouseDownHandler);
-    this.canvas.removeEventListener("mouseup",    this.mouseUpHandler);
-    this.canvas.removeEventListener("mousemove",  this.mouseMoveHandler);
+    this.canvas.removeEventListener("pointerdown",   this.pointerDownHandler);
+    this.canvas.removeEventListener("pointerup",     this.mouseUpHandler);
+    this.canvas.removeEventListener("pointercancel", this.mouseUpHandler);
+    this.canvas.removeEventListener("pointermove",   this.mouseMoveHandler);
+    if (this.moveRaf) cancelAnimationFrame(this.moveRaf);
     this.canvas.removeEventListener("dblclick",   this.dblClickHandler);
     this.canvas.removeEventListener("wheel",      this.wheelHandler);
     this.socket.removeEventListener("message",    this.socketMsgHandler);
@@ -1328,6 +1330,12 @@ export class Game {
   }
 
   // ── Mouse ─────────────────────────────────────────────────────────────────
+  pointerDownHandler = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    this.canvas.setPointerCapture?.(e.pointerId);
+    this.mouseDownHandler(e);
+  };
+
   mouseDownHandler = (e: MouseEvent) => {
     if (e.button !== 0) return;
 
@@ -1370,9 +1378,15 @@ export class Game {
         }
       }
 
-      // 2) Click inside the current selection's bounds → drag to move the group
+      // 2) A shape under the pointer wins over the selection's box: clicking a
+      // shape that is not selected picks it (step 3), even inside the box.
+      const thr = 10 / this.zoom;
+      const hit = [...this.existingShapes].reverse().find((s) => isPreciseHit(s, c.x, c.y, thr));
+      const hitSelected = !!hit?.id && this.selectedIds.has(hit.id);
+
+      // Otherwise a press inside the current selection's bounds drags the group
       // (skip if every selected shape is locked — nothing there could actually move)
-      if (this.selectedIds.size > 0) {
+      if (this.selectedIds.size > 0 && (!hit || hitSelected) && !(hitSelected && e.shiftKey)) {
         const selectedShapes = this.existingShapes.filter((s) => s.id && this.selectedIds.has(s.id));
         const bounds = this.getPaddedBounds(selectedShapes);
         const anyMovable = selectedShapes.some((s) => !s.locked);
@@ -1385,8 +1399,6 @@ export class Game {
       }
 
       // 3) Click directly on a shape → select it (shift = add/remove from selection)
-      const thr = 10 / this.zoom;
-      const hit = [...this.existingShapes].reverse().find((s) => isPreciseHit(s, c.x, c.y, thr));
 
       if (hit) {
         if (e.shiftKey) {
@@ -1441,7 +1453,34 @@ export class Game {
     if (hit) this.onVideoOpen?.(hit);
   };
 
+  // Mice report hundreds of moves a second and every one redrew the whole
+  // board. While dragging or panning only the latest position matters, so the
+  // work runs once per frame; a release applies any position still waiting.
+  private moveRaf = 0;
+  private pendingMove: MouseEvent | null = null;
   mouseMoveHandler = (e: MouseEvent) => {
+    if (this.dragKind === "none" && !this.isPanning) return this.handleMove(e);
+    this.pendingMove = e;
+    if (!this.moveRaf) {
+      this.moveRaf = requestAnimationFrame(() => {
+        this.moveRaf = 0;
+        const next = this.pendingMove;
+        this.pendingMove = null;
+        if (next) this.handleMove(next);
+      });
+    }
+  };
+
+  private flushMove() {
+    if (!this.moveRaf) return;
+    cancelAnimationFrame(this.moveRaf);
+    this.moveRaf = 0;
+    const next = this.pendingMove;
+    this.pendingMove = null;
+    if (next) this.handleMove(next);
+  }
+
+  private handleMove = (e: MouseEvent) => {
     if (this.isPanning) {
       this.panX = e.clientX - this.panStartX;
       this.panY = e.clientY - this.panStartY;
@@ -1602,6 +1641,7 @@ export class Game {
   };
 
   mouseUpHandler = (e: MouseEvent) => {
+    this.flushMove();
     if (this.isPanning) {
       this.isPanning = false;
       this.canvas.style.cursor = "grab";
@@ -1724,8 +1764,13 @@ export class Game {
         break;
     }
 
-    if (shape) this.addShape(shape);
-    else this.clearCanvas();
+    if (shape) {
+      this.addShape(shape);
+      // Like Excalidraw: after a box, ellipse, diamond, arrow or line the tool
+      // goes back to selection with the new shape selected, so it can be moved
+      // or resized straight away. Freehand tools stay on for the next stroke.
+      if (["rect", "ellipse", "diamond", "arrow", "line"].includes(shape.type)) this.onInsert?.();
+    } else this.clearCanvas();
   };
 
   wheelHandler = (e: WheelEvent) => {
@@ -1747,9 +1792,13 @@ export class Game {
   };
 
   initMouseHandlers() {
-    this.canvas.addEventListener("mousedown", this.mouseDownHandler);
-    this.canvas.addEventListener("mouseup",   this.mouseUpHandler);
-    this.canvas.addEventListener("mousemove", this.mouseMoveHandler);
+    // Pointer events, captured on press: a drag that leaves the canvas (over the
+    // toolbar or a panel) still ends where it is released, and touch and pen
+    // drag like a mouse. Mouse-only listeners on the canvas lost the release.
+    this.canvas.addEventListener("pointerdown",   this.pointerDownHandler);
+    this.canvas.addEventListener("pointerup",     this.mouseUpHandler);
+    this.canvas.addEventListener("pointercancel", this.mouseUpHandler);
+    this.canvas.addEventListener("pointermove",   this.mouseMoveHandler);
     this.canvas.addEventListener("dblclick",  this.dblClickHandler);
   }
 }
