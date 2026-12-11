@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { prismaClient } from "@/lib/prisma";
 import { CreateRoomSchema } from "@repo/common/types";
-import { getUserId } from "@/lib/api-auth";
+import { getUserId, readJson } from "@/lib/api-auth";
+import { hashRoomPassword } from "@/lib/room-access";
 
 export async function POST(req: Request) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
 
-  const body = await req.json();
+  const body = await readJson(req);
   const parsed = CreateRoomSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -16,6 +17,7 @@ export async function POST(req: Request) {
     );
   }
 
+  const password = parsed.data.password?.trim();
   const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
   let slug: string;
   do {
@@ -27,9 +29,10 @@ export async function POST(req: Request) {
       slug,
       name: parsed.data.name,
       adminId: userId,
-      password: parsed.data.password ?? null,
+      password: password ? await hashRoomPassword(password) : null,
     },
   });
 
-  return NextResponse.json({ roomId: room.id, slug: room.slug, password: room.password });
+  // The plain password goes back once, to the person who just chose it.
+  return NextResponse.json({ roomId: room.id, slug: room.slug, password: password || null });
 }

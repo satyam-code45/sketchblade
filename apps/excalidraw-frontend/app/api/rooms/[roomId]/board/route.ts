@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { prismaClient } from "@/lib/prisma";
+import { roomAccess } from "@/lib/room-access";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ roomId: string }> }
 ) {
   const { roomId } = await params;
-  const id = Number(roomId);
-  if (isNaN(id)) return NextResponse.json({ message: "Invalid room ID" }, { status: 400 });
+  const access = await roomAccess(req, roomId);
+  if (access instanceof NextResponse) return access;
+  const id = access.room.id;
 
   const snapshot = await prismaClient.boardEvent.findFirst({
     where: { roomId: id, kind: "snapshot" },

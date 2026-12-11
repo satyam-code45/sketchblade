@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prismaClient } from "@/lib/prisma";
-import { getUserId } from "@/lib/api-auth";
+import { readJson } from "@/lib/api-auth";
+import { roomAccess } from "@/lib/room-access";
 import { callAI } from "@/lib/ai-call";
 import { log } from "@/lib/log";
 import {
@@ -15,15 +16,16 @@ import {
 const HISTORY_TURNS = 10;
 
 export async function POST(req: Request) {
-  const userId = getUserId(req);
-  if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-
-  const { roomId, text, board, theme } = await req.json();
+  const { roomId, text, board, theme } = (await readJson(req)) ?? {};
+  // Reads the room's recent turns and posts the reply into it, so it needs the room pass.
+  const access = await roomAccess(req, roomId);
+  if (access instanceof NextResponse) return access;
+  const userId = access.userId;
   if (typeof text !== "string" || text.trim().length < 1) {
     return NextResponse.json({ message: "Say something first." }, { status: 400 });
   }
 
-  const room = Number(roomId);
+  const room = access.room.id;
   const boardView = typeof board === "string" ? board : "(the board is empty)";
   const canvasTheme = theme === "dark" ? "dark" : "light";
   const history = await recentTurns(room);

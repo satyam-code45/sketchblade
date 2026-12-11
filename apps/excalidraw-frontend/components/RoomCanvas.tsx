@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
-import { RefreshCw, Wifi } from "lucide-react";
+import { Lock, RefreshCw, Wifi } from "lucide-react";
 import { HTTP_BACKEND, WS_URL } from "@/config";
+import { roomHeaders, roomPassKey } from "@/lib/room-pass";
 import Canvas, { RoomInfo } from "./Canvas";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 
 interface OnlineUser {
   userId: string;
@@ -30,6 +33,47 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
     return () => clearTimeout(t);
   }, [socket]);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
+  // Before connecting, the server has to hand out a pass for this room.
+  const [gate, setGate] = useState<"checking" | "ok" | "password" | "missing">("checking");
+  const [roomPassword, setRoomPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+
+  const requestAccess = async (password?: string) => {
+    try {
+      const res = await axios.post(`${HTTP_BACKEND}/rooms/${roomId}/access`, password ? { password } : {}, {
+        headers: roomHeaders(roomId),
+      });
+      localStorage.setItem(roomPassKey(roomId), res.data.roomToken);
+      setRoomInfo(res.data.room);
+      setGate("ok");
+    } catch (err) {
+      const status = axios.isAxiosError(err) ? err.response?.status : 0;
+      if (status === 401) { router.push("/sign-in"); return; }
+      if (status === 403) {
+        localStorage.removeItem(roomPassKey(roomId));
+        setPasswordError(password ? "Incorrect room password." : "");
+        setGate("password");
+        return;
+      }
+      setGate("missing");
+    }
+  };
+
+  useEffect(() => {
+    if (!localStorage.getItem("token")) { router.push("/sign-in"); return; }
+    setGate("checking");
+    // A room code in the URL instead of its number would open a canvas whose
+    // drawings save nowhere; look the number up and swap the URL instead.
+    if (!/^[1-9]\d*$/.test(roomId)) {
+      axios.get(`${HTTP_BACKEND}/room/${encodeURIComponent(roomId)}`)
+        .then((res) => (res.data.room ? router.replace(`/canvas/${res.data.room.id}`) : setGate("missing")))
+        .catch(() => setGate("missing"));
+      return;
+    }
+    requestAccess();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomId]);
 
   // Connect straight to the WebSocket with retry/backoff — deliberately NOT gated
   // behind a separate /health polling fetch. Brave Shields (and some ad-blockers)
@@ -44,16 +88,11 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
   const backoffTimerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (gaveUp) return;
+    if (gaveUp || gate !== "ok") return;
 
     const token    = localStorage.getItem("token");
     const userName = localStorage.getItem("userName") ?? "Anonymous";
     if (!token) { router.push("/sign-in"); return; }
-
-    // Fetch room info for the canvas header
-    axios.get(`${HTTP_BACKEND}/room/by-id/${roomId}`)
-      .then((res) => { if (res.data.room) setRoomInfo(res.data.room); })
-      .catch(() => {}); // non-critical — canvas works without it
 
     const ws = new WebSocket(`${WS_URL}?token=${token}`);
     let intentionalClose = false;
@@ -62,6 +101,13 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
     const presenceHandler = (event: MessageEvent) => {
       const msg = JSON.parse(event.data);
       if (msg.type === "presence") setOnlineUsers(msg.users ?? []);
+      // The pass was refused (expired, or the room's password changed): ask again.
+      if (msg.type === "join_denied") {
+        intentionalClose = true;
+        ws.close();
+        localStorage.removeItem(roomPassKey(roomId));
+        setGate("password");
+      }
     };
     ws.addEventListener("message", presenceHandler);
 
@@ -70,7 +116,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
       failureStreakRef.current = 0;
       setHasFailedOnce(false);
       setSocket(ws);
-      ws.send(JSON.stringify({ type: "join_room", roomId, name: userName }));
+      ws.send(JSON.stringify({ type: "join_room", roomId, name: userName, roomToken: localStorage.getItem(roomPassKey(roomId)) }));
     };
 
     ws.onclose = () => {
@@ -100,7 +146,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
       ws.close();
       if (backoffTimerRef.current) { clearTimeout(backoffTimerRef.current); backoffTimerRef.current = null; }
     };
-  }, [connectGen, gaveUp, roomId, router]);
+  }, [connectGen, gaveUp, gate, roomId, router]);
 
   const retryNow = () => {
     if (backoffTimerRef.current) { clearTimeout(backoffTimerRef.current); backoffTimerRef.current = null; }
@@ -109,6 +155,55 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
     setGaveUp(false);
     setConnectGen((g) => g + 1);
   };
+
+  if (gate === "password" || gate === "missing") {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-background px-4 text-foreground">
+        <div className="sb-rise w-full max-w-sm rounded-2xl border border-border bg-card p-6">
+          <div className="mb-4 flex size-10 items-center justify-center rounded-full bg-muted">
+            <Lock className="size-4.5 text-muted-foreground" strokeWidth={1.75} />
+          </div>
+          {gate === "missing" ? (
+            <>
+              <h1 className="text-base font-semibold">Room not found</h1>
+              <p className="mt-2 text-sm text-muted-foreground">Check the link or the room code, and try again from your dashboard.</p>
+              <Button className="mt-5 w-full" onClick={() => router.push("/dashboard")}>Back to dashboard</Button>
+            </>
+          ) : (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!roomPassword) { setPasswordError("Enter the room password."); return; }
+                setUnlocking(true);
+                await requestAccess(roomPassword);
+                setUnlocking(false);
+              }}
+            >
+              <h1 className="text-base font-semibold">This room has a password</h1>
+              <p className="mt-2 text-sm text-muted-foreground">Ask whoever shared it for the password.</p>
+              <label htmlFor="room-password" className="sr-only">Room password</label>
+              <Input
+                id="room-password"
+                type="password"
+                autoFocus
+                className="mt-4"
+                placeholder="Room password"
+                value={roomPassword}
+                onChange={(e) => { setRoomPassword(e.target.value); setPasswordError(""); }}
+                aria-invalid={!!passwordError}
+                aria-describedby={passwordError ? "room-password-error" : undefined}
+              />
+              {passwordError && <p id="room-password-error" role="alert" className="mt-2 text-sm text-destructive">{passwordError}</p>}
+              <div className="mt-5 flex gap-2">
+                <Button type="button" variant="outline" className="flex-1" onClick={() => router.push("/dashboard")}>Back</Button>
+                <Button type="submit" className="flex-1" disabled={unlocking}>{unlocking ? "Checking" : "Enter room"}</Button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (gaveUp) {
     return (

@@ -21,6 +21,7 @@ import BoardThumb, { useBoard } from "./BoardThumb";
 import { HTTP_BACKEND } from "@/config";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
+import { roomPassKey } from "@/lib/room-pass";
 import ThemeToggle from "./ThemeToggle";
 
 interface Room {
@@ -28,7 +29,7 @@ interface Room {
   slug: string;
   name: string | null;
   adminId: string;
-  password: string | null;
+  hasPassword: boolean;
   createdAt: string;
 }
 
@@ -57,7 +58,6 @@ export default function Dashboard() {
   const [joining, setJoining] = useState(false);
 
   const [copiedId, setCopiedId] = useState<number | string | null>(null);
-  const [revealedPasswords, setRevealedPasswords] = useState<Set<number>>(new Set());
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
   const shown = q ? rooms.filter((r) => (r.name ?? "").toLowerCase().includes(q) || r.slug.toLowerCase().includes(q)) : rooms;
@@ -104,7 +104,7 @@ export default function Dashboard() {
       setCreatedRoom({ id: roomId, slug, name: trimmed, password: password ?? null });
       // Show it in the grid straight away; the refetch below only confirms it.
       setRooms((prev) => [
-        { id: roomId, slug, name: trimmed, adminId: "", password: password ?? null, createdAt: new Date().toISOString() },
+        { id: roomId, slug, name: trimmed, adminId: "", hasPassword: !!password, createdAt: new Date().toISOString() },
         ...prev.filter((r) => r.id !== roomId),
       ]);
       setNewRoomName("");
@@ -130,7 +130,10 @@ export default function Dashboard() {
     try {
       const body: { password?: string } = {};
       if (joinPassword.trim()) body.password = joinPassword.trim();
-      const res = await axios.post(`${HTTP_BACKEND}/room/${trimmed}/join`, body);
+      const res = await axios.post(`${HTTP_BACKEND}/room/${trimmed}/join`, body, {
+        headers: { authorization: localStorage.getItem("token") ?? "" },
+      });
+      localStorage.setItem(roomPassKey(res.data.roomId), res.data.roomToken);
       router.push(`/canvas/${res.data.roomId}`);
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response?.data?.message) {
@@ -409,18 +412,9 @@ export default function Dashboard() {
                         room={room}
                         index={i}
                         copied={copiedId === room.id}
-                        revealed={revealedPasswords.has(room.id)}
                         onCopy={() => copyRoomId(room)}
                         onOpen={() => router.push(`/canvas/${room.id}`)}
                         onPrefetch={() => router.prefetch(`/canvas/${room.id}`)}
-                        onTogglePassword={() =>
-                          setRevealedPasswords((prev) => {
-                            const next = new Set(prev);
-                            if (next.has(room.id)) next.delete(room.id);
-                            else next.add(room.id);
-                            return next;
-                          })
-                        }
                       />
                     ))}
                   </ul>
@@ -452,19 +446,15 @@ function RoomCard({
   room,
   index,
   copied,
-  revealed,
   onCopy,
   onOpen,
-  onTogglePassword,
   onPrefetch,
 }: {
   room: Room;
   index: number;
   copied: boolean;
-  revealed: boolean;
   onCopy: () => void;
   onOpen: () => void;
-  onTogglePassword: () => void;
   onPrefetch: () => void;
 }) {
   const board = useBoard(room.id);
@@ -514,17 +504,12 @@ function RoomCard({
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
             {copied ? "Copied" : "Copy code"}
           </Button>
-          {room.password && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="gap-1.5 text-muted-foreground"
-              onClick={onTogglePassword}
-              aria-label={revealed ? "Hide room password" : "Show room password"}
-            >
+          {/* Passwords are stored hashed, so the list can only say a room has one. */}
+          {room.hasPassword && (
+            <span className="inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground">
               <Lock className="size-3.5" strokeWidth={1.5} />
-              <span className="font-mono">{revealed ? room.password : "Password"}</span>
-            </Button>
+              Password
+            </span>
           )}
           <span className="ml-auto text-sm text-muted-foreground transition-colors group-hover:text-foreground">{opening ? "Opening" : "Open"}</span>
         </div>

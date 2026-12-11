@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Shape } from "@/draw";
 import { replayEvents } from "@/draw/replay";
+import { roomHeaders } from "@/lib/room-pass";
 import { HTTP_BACKEND } from "@/config";
 
 // A small, read-only picture of a room's board, drawn from its saved shapes.
@@ -108,7 +109,7 @@ export function useBoard(roomId: number) {
   const [board, setBoard] = useState<BoardSummary | "loading">("loading");
   useEffect(() => {
     let live = true;
-    fetch(`${HTTP_BACKEND}/rooms/${roomId}/board`)
+    fetch(`${HTTP_BACKEND}/rooms/${roomId}/board`, { headers: roomHeaders(roomId) })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: { shapes: Shape[]; events: string[] }) => live && setBoard({ shapes: replayEvents(d.events ?? [], d.shapes ?? []) }))
       .catch(() => live && setBoard(null));

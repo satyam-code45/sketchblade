@@ -3,7 +3,7 @@ import { prismaClient } from "@/lib/prisma";
 import { getUserId } from "@/lib/api-auth";
 
 export async function GET(req: Request) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
 
   const rooms = await prismaClient.room.findMany({
@@ -19,6 +19,6 @@ export async function GET(req: Request) {
       updateAt: true,
     },
   });
-
-  return NextResponse.json({ rooms });
+  // Passwords are hashed; the list only says whether a room has one.
+  return NextResponse.json({ rooms: rooms.map(({ password, ...r }) => ({ ...r, hasPassword: !!password })) });
 }

@@ -1,5 +1,6 @@
 import { createServer } from "http";
 import { WebSocket, WebSocketServer } from "ws";
+import { createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { JWT_SECRET } from "@repo/backend-common/config";
 import { prismaClient } from "@repo/db/client";
@@ -76,14 +77,44 @@ const MAX_TIMEOUT = 2_147_483_647;
 const CLOSE_INVALID = 4001;
 const CLOSE_EXPIRED = 4002;
 
-function checkUser(token: string): { userId: string; expiresAt: number } | null {
+// Same rule as the web app's getUserId: a login token carries a fingerprint of
+// the password hash, so a password change ends every socket's login too.
+const fingerprint = (hash: string) => createHash("sha256").update(hash).digest("base64url").slice(0, 16);
+
+async function checkUser(token: string): Promise<{ userId: string; expiresAt: number } | null> {
+  let decoded: jwt.JwtPayload;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    if (typeof decoded === "string" || !decoded || !decoded.userId) return null;
-    // exp is seconds since epoch; no exp means a token that never lapses.
-    return { userId: decoded.userId, expiresAt: (decoded.exp ?? 0) * 1000 };
+    const d = jwt.verify(token, JWT_SECRET);
+    if (typeof d === "string" || !d) return null;
+    decoded = d;
   } catch {
     return null;
+  }
+  // Reset links and room passes share the secret; neither is a login.
+  if (decoded.purpose || typeof decoded.userId !== "string" || typeof decoded.pw !== "string") return null;
+  const user = await prismaClient.user.findUnique({ where: { id: decoded.userId }, select: { password: true } });
+  if (!user || fingerprint(user.password) !== decoded.pw) return null;
+  // exp is seconds since epoch; no exp means a token that never lapses.
+  return { userId: decoded.userId, expiresAt: (decoded.exp ?? 0) * 1000 };
+}
+
+// Room ids are positive integers; the key everything is filed under is its string form.
+function roomKey(raw: unknown): string | null {
+  const s = String(raw ?? "");
+  return /^[1-9]\d{0,8}$/.test(s) ? s : null;
+}
+
+// Who may join: the owner, anyone when the room has no password, and anyone
+// holding a room pass the web app issued after checking the password.
+async function mayJoin(roomId: number, userId: string, roomToken: unknown): Promise<boolean> {
+  const room = await prismaClient.room.findUnique({ where: { id: roomId }, select: { adminId: true, password: true } });
+  if (!room) return false;
+  if (!room.password || room.adminId === userId) return true;
+  try {
+    const d = jwt.verify(String(roomToken ?? ""), JWT_SECRET) as jwt.JwtPayload;
+    return d.purpose === "room" && d.roomId === roomId && d.userId === userId;
+  } catch {
+    return false;
   }
 }
 
@@ -106,12 +137,17 @@ wss.on("connection", function connection(ws, request) {
 
   const queryParams = new URLSearchParams(url.split("?")[1]);
   const token = queryParams.get("token") || "";
-  const auth = checkUser(token);
-  if (!auth) { ws.close(CLOSE_INVALID, "invalid token"); return; }
-
-  const userId = auth.userId;
-  users.push({ userId, rooms: [], ws, name: "Anonymous" });
-  metrics.connections++;
+  // Checking the token takes a database read. The client sends join_room the
+  // moment the socket opens, so messages wait on this instead of being dropped.
+  let userId = "";
+  const ready = checkUser(token).then((auth) => {
+    if (!auth) { ws.close(CLOSE_INVALID, "invalid token"); return false; }
+    userId = auth.userId;
+    users.push({ userId, rooms: [], ws, name: "Anonymous" });
+    metrics.connections++;
+    armExpiry(auth.expiresAt);
+    return true;
+  }, () => { ws.close(CLOSE_INVALID, "invalid token"); return false; });
 
   // The token was only ever checked at connect; without this a 30-day JWT is
   // trusted for 30 days of uninterrupted socket.
@@ -128,10 +164,10 @@ wss.on("connection", function connection(ws, request) {
       Math.min(ms, MAX_TIMEOUT),
     );
   };
-  armExpiry(auth.expiresAt);
   ws.on("close", () => clearTimeout(expiryTimer));
 
   ws.on("message", async function message(data) {
+    if (!(await ready)) return;
     let parsedData: Record<string, unknown>;
     try {
       parsedData = JSON.parse(data as unknown as string);
@@ -141,7 +177,7 @@ wss.on("connection", function connection(ws, request) {
 
     try {
       if (parsedData.type === "reauth") {
-        const next = checkUser(String(parsedData.token ?? ""));
+        const next = await checkUser(String(parsedData.token ?? ""));
         if (!next || next.userId !== userId) { ws.close(CLOSE_INVALID, "invalid token"); return; }
         armExpiry(next.expiresAt);
         return;
@@ -150,7 +186,11 @@ wss.on("connection", function connection(ws, request) {
       if (parsedData.type === "join_room") {
         const user = users.find((x) => x.ws === ws);
         if (!user) return;
-        const roomId = String(parsedData.roomId);
+        const roomId = roomKey(parsedData.roomId);
+        if (!roomId || !(await mayJoin(Number(roomId), userId, parsedData.roomToken))) {
+          ws.send(JSON.stringify({ type: "join_denied", roomId: parsedData.roomId }));
+          return;
+        }
         if (!user.rooms.includes(roomId)) user.rooms.push(roomId);
         if (typeof parsedData.name === "string") user.name = parsedData.name;
         await markPresent(roomId, user.userId, user.name);
@@ -162,6 +202,7 @@ wss.on("connection", function connection(ws, request) {
         const user = users.find((x) => x.ws === ws);
         if (!user) return;
         const roomId = String(parsedData.roomId);
+        if (!user.rooms.includes(roomId)) return;
         user.rooms = user.rooms.filter((r) => r !== roomId);
         await markAbsent(roomId, user.userId);
         await broadcastPresence(roomId);
@@ -171,8 +212,8 @@ wss.on("connection", function connection(ws, request) {
       // Ephemeral: tells the room why shapes are about to appear. Never stored.
       if (parsedData.type === "ai_activity") {
         const user = users.find((x) => x.ws === ws);
-        if (!user) return;
         const roomId = String(parsedData.roomId);
+        if (!user || !user.rooms.includes(roomId)) return;
         const payload = JSON.stringify({
           type: "ai_activity",
           roomId: parsedData.roomId,
@@ -185,7 +226,8 @@ wss.on("connection", function connection(ws, request) {
 
       if (parsedData.type === "chat_message") {
         const user = users.find((x) => x.ws === ws);
-        if (!user) return;
+        // Only into rooms this socket joined, which is where access is checked.
+        if (!user || !user.rooms.includes(String(parsedData.roomId))) return;
         const roomId = Number(parsedData.roomId);
         const text = String(parsedData.text ?? "").slice(0, 2000).trim();
         if (!text) return;
@@ -221,9 +263,26 @@ wss.on("connection", function connection(ws, request) {
       }
 
       if (parsedData.type === "board") {
+        const user = users.find((x) => x.ws === ws);
+        if (!user || !user.rooms.includes(String(parsedData.roomId)) || typeof parsedData.message !== "string") return;
         metrics.messages++;
-        const roomId = parsedData.roomId as number;
-        const message = parsedData.message as string;
+        const roomId = Number(parsedData.roomId);
+        let message = parsedData.message;
+        let body: Record<string, unknown>;
+        try { body = JSON.parse(message); } catch { return; }
+        if (!body || typeof body !== "object") return;
+        // A snapshot is a message whose top level says snapshot: true, never one
+        // that merely contains the word. Its upTo (the last event it covers) is
+        // capped at the room's real last event, so a forged huge upTo cannot
+        // hide every later change.
+        const isSnapshot = body.snapshot === true;
+        if (isSnapshot) {
+          const last = await prismaClient.boardEvent.findFirst({
+            where: { roomId, kind: { not: "snapshot" } }, orderBy: { id: "desc" }, select: { id: true },
+          });
+          body.upTo = Math.max(0, Math.min(Number(body.upTo) || 0, last?.id ?? 0));
+          message = JSON.stringify(body);
+        }
 
         // Neon (and Render, right after a cold start) can drop or time out the very
         // first query after a period of inactivity while compute resumes — retry once
@@ -232,8 +291,7 @@ wss.on("connection", function connection(ws, request) {
         let lastErr: unknown;
         for (let attempt = 0; attempt < 2 && !persisted; attempt++) {
           try {
-            const kind = message.includes('"snapshot"') ? "snapshot"
-              : message.includes('"erase"') ? "shape_erase" : "shape_upsert";
+            const kind = isSnapshot ? "snapshot" : "erase" in body ? "shape_erase" : "shape_upsert";
             await prismaClient.boardEvent.create({ data: { roomId, userId, kind, payload: message } });
             persisted = true;
           } catch (err) {
@@ -254,7 +312,7 @@ wss.on("connection", function connection(ws, request) {
         }
 
         // Snapshots are a storage detail, not a board change — nobody needs them pushed.
-        if (message.includes('"snapshot"')) return;
+        if (isSnapshot) return;
 
         toRoom(String(roomId), JSON.stringify({ type: "board", message, roomId }));
       }

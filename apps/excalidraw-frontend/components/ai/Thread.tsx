@@ -5,6 +5,7 @@ import { ArrowUp, Crosshair, MessagesSquare, Sparkles } from "lucide-react";
 import type { Game, Shape } from "@/draw";
 import { serializeBoard } from "@/draw/ai/serialize-board";
 import { compileDiagram } from "@/draw/ai/diagram-to-shapes";
+import { roomHeaders } from "@/lib/room-pass";
 import { classifyDiff, applyToShape, type Change } from "@/draw/ai/apply-diff";
 
 type Finding = { severity: string; category: string; title: string; detail: string; suggestion: string; refs: string[] };
@@ -40,8 +41,8 @@ const EXAMPLES = [
   "Add a cache between the API and the database",
 ];
 
-const auth = () => ({
-  authorization: localStorage.getItem("token") ?? "",
+const auth = (roomId: string) => ({
+  ...roomHeaders(roomId),
   "content-type": "application/json",
 });
 
@@ -71,7 +72,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch(`/api/rooms/${roomId}/messages`, { headers: auth() })
+    fetch(`/api/rooms/${roomId}/messages`, { headers: auth(roomId) })
       .then((r) => r.json())
       .then((b) => setTurns((b.messages ?? []).map(fromRow)))
       .catch(() => {});
@@ -114,7 +115,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
     try {
       const res = await fetch("/api/ai/assistant", {
         method: "POST",
-        headers: auth(),
+        headers: auth(roomId),
         body: JSON.stringify({ roomId: Number(roomId), text, board: board.text, theme: game.theme }),
       });
       const body = await res.json();
