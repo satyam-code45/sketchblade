@@ -18,6 +18,7 @@ interface OnlineUser {
 // If the socket closes faster than this after opening, treat it as a real failure
 // (bad token, cold server rejecting the handshake, etc.) rather than a random blip.
 const QUICK_FAILURE_MS = 2000;
+const HEARTBEAT_MS = 4 * 60 * 1000;
 const MAX_QUICK_FAILURES = 6;
 
 export function RoomCanvas({ roomId }: { roomId: string }) {
@@ -119,6 +120,15 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
       ws.send(JSON.stringify({ type: "join_room", roomId, name: userName, roomToken: localStorage.getItem(roomPassKey(roomId)) }));
     };
 
+    // Render's free tier puts the server to sleep after 15 minutes without an
+    // inbound request or WebSocket message, and a quiet room sends neither:
+    // everyone in it would drop to "Connecting". A small message every few
+    // minutes keeps it awake while anyone has a room open, and keeps proxies
+    // from closing the idle connection.
+    const heartbeat = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
+    }, HEARTBEAT_MS);
+
     ws.onclose = () => {
       setSocket(null);
       if (intentionalClose) return;
@@ -142,6 +152,7 @@ export function RoomCanvas({ roomId }: { roomId: string }) {
     };
 
     return () => {
+      clearInterval(heartbeat);
       intentionalClose = true;
       ws.close();
       if (backoffTimerRef.current) { clearTimeout(backoffTimerRef.current); backoffTimerRef.current = null; }

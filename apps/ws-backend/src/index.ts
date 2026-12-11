@@ -190,6 +190,10 @@ wss.on("connection", function connection(ws, request) {
       return; // malformed frame — ignore rather than crash the handler
     }
 
+    // Keep-alive from an open room: receiving it is the point (it keeps the
+    // Render instance awake), so there is nothing to do.
+    if (parsedData.type === "ping") return;
+
     try {
       if (parsedData.type === "reauth") {
         const next = await checkUser(String(parsedData.token ?? ""));

@@ -22,12 +22,14 @@ export default function AISidebar({ game, roomId, open, onClose }: Props) {
     return () => window.removeEventListener("keydown", esc);
   }, [open, onClose]);
 
-  if (!open) return null;
-
+  // Stays mounted while closed, only hidden: the thread loads once when the
+  // room opens and keeps receiving messages, so reopening shows it at once
+  // instead of fetching it again behind a loading flicker.
   return (
     <aside
       aria-label="Assistant"
-      className="absolute right-0 top-0 z-40 flex h-full w-full flex-col border-l border-border bg-background shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.25)] duration-200 animate-in slide-in-from-right-4 lg:w-[400px]"
+      hidden={!open}
+      className="absolute right-0 top-0 z-40 flex h-full [&[hidden]]:hidden w-full flex-col border-l border-border bg-background shadow-[-16px_0_40px_-24px_rgba(0,0,0,0.25)] duration-200 animate-in slide-in-from-right-4 lg:w-[400px]"
     >
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-border pl-4 pr-2">
         <div className="flex items-center gap-2.5">
