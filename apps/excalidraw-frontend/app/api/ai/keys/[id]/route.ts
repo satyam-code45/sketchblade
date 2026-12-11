@@ -6,7 +6,7 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;

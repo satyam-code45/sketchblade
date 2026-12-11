@@ -5,7 +5,7 @@ import { getUserId } from "@/lib/api-auth";
 const MODEL_FIELDS = ["modelDiagram", "modelEvaluate", "modelEdit", "modelChat"] as const;
 
 export async function GET(req: Request) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const pref = await prismaClient.aIPreference.findUnique({ where: { userId } });
@@ -13,7 +13,7 @@ export async function GET(req: Request) {
 }
 
 export async function PUT(req: Request) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();

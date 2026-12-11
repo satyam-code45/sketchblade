@@ -6,7 +6,7 @@ import { getUserId } from "@/lib/api-auth";
 // the browser. The client then uploads the file directly to Cloudinary using
 // this signature — the file itself never passes through our server.
 export async function POST(req: Request) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 403 });
 
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
@@ -20,8 +20,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const body = await req.json().catch(() => ({}));
-  const folder: string = typeof body.folder === "string" ? body.folder : "sketchblade";
+  // Fixed folder: a signature for any caller-chosen folder would let anyone
+  // with an account write anywhere in the Cloudinary account.
+  const folder = "sketchblade";
 
   const timestamp = Math.round(Date.now() / 1000);
   const paramsToSign = { folder, timestamp };

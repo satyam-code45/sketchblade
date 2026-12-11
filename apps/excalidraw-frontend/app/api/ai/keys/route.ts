@@ -4,7 +4,7 @@ import { getUserId } from "@/lib/api-auth";
 import { seal, fingerprint, last4, validateKey } from "@repo/ai";
 
 export async function GET(req: Request) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const keys = await prismaClient.aICredential.findMany({
@@ -18,7 +18,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const { provider = "openai", label, key } = await req.json();

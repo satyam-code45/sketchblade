@@ -5,7 +5,7 @@ import { log } from "@/lib/log";
 import { EvaluationSchema, EVALUATE_SYSTEM, isAIError } from "@repo/ai";
 
 export async function POST(req: Request) {
-  const userId = getUserId(req);
+  const userId = await getUserId(req);
   if (!userId) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const { board } = await req.json();

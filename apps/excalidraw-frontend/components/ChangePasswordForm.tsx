@@ -49,11 +49,13 @@ export default function ChangePasswordForm() {
     setError("");
     setLoading(true);
     try {
-      await axios.post(
+      const res = await axios.post(
         `${HTTP_BACKEND}/change-password`,
         { currentPassword, newPassword },
         { headers: { authorization: token } }
       );
+      // The change signs out every other session; keep this one with its fresh token.
+      if (res.data?.token) localStorage.setItem("token", res.data.token);
       setSuccess(true);
     } catch (err: unknown) {
       setError(

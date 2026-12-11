@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcrypt";
 import { prismaClient } from "@/lib/prisma";
 import { CreateUserSchema } from "@repo/common/types";
-import { signToken } from "@/lib/api-auth";
+import { signToken, readJson } from "@/lib/api-auth";
 
 export async function POST(req: Request) {
-  const body = await req.json();
+  const body = await readJson(req);
   const parsed = CreateUserSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ message: "Incorrect Inputs" }, { status: 400 });
@@ -25,6 +25,6 @@ export async function POST(req: Request) {
     },
   });
 
-  const token = signToken(user.id);
+  const token = signToken(user.id, user.password);
   return NextResponse.json({ token, name: user.name, userId: user.id });
 }
