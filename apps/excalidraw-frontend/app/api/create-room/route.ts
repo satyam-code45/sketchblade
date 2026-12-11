@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prismaClient } from "@/lib/prisma";
 import { CreateRoomSchema } from "@repo/common/types";
 import { getUserId, readJson } from "@/lib/api-auth";
-import { hashRoomPassword } from "@/lib/room-access";
+import { hashRoomPassword, sealRoomPassword } from "@/lib/room-access";
 
 export async function POST(req: Request) {
   const userId = await getUserId(req);
@@ -30,6 +30,7 @@ export async function POST(req: Request) {
       name: parsed.data.name,
       adminId: userId,
       password: password ? await hashRoomPassword(password) : null,
+      passwordSealed: password ? sealRoomPassword(password) : null,
     },
   });
 

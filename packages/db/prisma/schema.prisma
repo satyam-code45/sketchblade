@@ -42,6 +42,9 @@ model Room {
   adminId  String
   admin    User    @relation(fields: [adminId], references: [id])
   password String?
+  // The same password encrypted (AES-GCM, "iv.tag.ciphertext" base64) so the
+  // owner's room list can show it; `password` stays the hash that checks joins.
+  passwordSealed String?
 
   createdAt DateTime @default(now())
   updateAt  DateTime @updatedAt

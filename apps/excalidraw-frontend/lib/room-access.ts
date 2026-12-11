@@ -1,3 +1,4 @@
+import { seal, open } from "@repo/ai";
 import { timingSafeEqual } from "node:crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
@@ -51,4 +52,27 @@ export async function roomAccess(req: Request, rawRoomId: unknown): Promise<{ us
     return NextResponse.json({ message: "This room is password protected.", needsPassword: true }, { status: 403 });
   }
   return { userId, room };
+}
+
+// The owner's copy of a room password: encrypted with the same AES-GCM key as
+// users' AI keys, so the owner's room list can show it while joins still check
+// the hash. A missing or bad key only means the owner cannot see it; the room
+// still works, so neither side throws.
+export function sealRoomPassword(plain: string): string | null {
+  try {
+    const s = seal(plain);
+    return [s.iv, s.authTag, s.ciphertext].map((b) => b.toString("base64")).join(".");
+  } catch {
+    return null;
+  }
+}
+
+export function openRoomPassword(sealed: string | null): string | null {
+  if (!sealed) return null;
+  try {
+    const [iv, authTag, ciphertext] = sealed.split(".").map((p) => Buffer.from(p, "base64"));
+    return open({ iv: iv!, authTag: authTag!, ciphertext: ciphertext!, keyVersion: 1 });
+  } catch {
+    return null;
+  }
 }
