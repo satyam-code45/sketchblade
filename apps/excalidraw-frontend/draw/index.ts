@@ -202,7 +202,7 @@ export class Game {
 
   // ── Theme ──────────────────────────────────────────────────────────────────
   private get isDark() { return document.documentElement.classList.contains("dark"); }
-  private get bgColor() { return this.canvasColor ?? (this.isDark ? "#1e1e2e" : "#f8f9fa"); }
+  private get bgColor() { return this.canvasColor ?? (this.isDark ? "#161618" : "#f8f9fa"); }
   // Default draw/text color adapts to whatever background is active (theme or custom)
   // so it never disappears against a light background picked while the site is dark, or vice versa.
   private get bgIsLight() {

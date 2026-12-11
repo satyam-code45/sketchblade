@@ -97,7 +97,7 @@ const FILL_COLOR_SWATCHES = [
 
 const BG_COLOR_SWATCHES = [
   "#ffffff", "#f8f9fa", "#f4f1ea", "#eef2ff",
-  "#0f172a", "#1e1e2e", "#111827", "#052e16",
+  "#0f172a", "#161618", "#111827", "#052e16",
 ];
 
 const STROKE_WIDTH_OPTIONS = [
