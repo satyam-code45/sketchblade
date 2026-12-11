@@ -1,4 +1,4 @@
-import { createServer } from "http";
+import { createServer, type IncomingMessage } from "http";
 import { WebSocket, WebSocketServer } from "ws";
 import { createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
@@ -38,7 +38,24 @@ const server = createServer((req, res) => {
   res.end();
 });
 
-const wss = new WebSocketServer({ server });
+// The login is checked during the handshake, so a bad or revoked token gets a
+// 401 and never opens. Closing an already-open socket right away was lost by
+// Render's proxy: the browser was left holding a dead socket for ~13 seconds.
+const authOf = new WeakMap<IncomingMessage, { userId: string; expiresAt: number }>();
+const wss = new WebSocketServer({
+  server,
+  verifyClient: (info, done) => {
+    const token = new URLSearchParams((info.req.url ?? "").split("?")[1]).get("token") ?? "";
+    checkUser(token).then(
+      (auth) => {
+        if (!auth) return done(false, 401, "invalid token");
+        authOf.set(info.req, auth);
+        done(true);
+      },
+      () => done(false, 401, "invalid token"),
+    );
+  },
+});
 
 server.listen(PORT, () =>
   console.log(`WS + HTTP server listening on port ${PORT}`)
@@ -135,12 +152,10 @@ wss.on("connection", function connection(ws, request) {
   const url = request.url;
   if (!url) { ws.close(); return; }
 
-  const queryParams = new URLSearchParams(url.split("?")[1]);
-  const token = queryParams.get("token") || "";
-  // Checking the token takes a database read. The client sends join_room the
-  // moment the socket opens, so messages wait on this instead of being dropped.
+  // Already checked in verifyClient; kept as a promise so the handlers below,
+  // which wait on it, are unchanged.
   let userId = "";
-  const ready = checkUser(token).then((auth) => {
+  const ready = Promise.resolve(authOf.get(request) ?? null).then((auth) => {
     if (!auth) { ws.close(CLOSE_INVALID, "invalid token"); return false; }
     userId = auth.userId;
     users.push({ userId, rooms: [], ws, name: "Anonymous" });
