@@ -59,3 +59,10 @@ test("an unlabelled box has no label alias", () => {
   assert.equal(v.labelOf.get("n1"), undefined);
   assert.ok(!v.text.includes("label="));
 });
+
+test("freehand strokes are listed so clearing the board can remove them", () => {
+  const pen: Shape = { type: "pencil", id: "p", points: [{ x: 10, y: 20 }, { x: 30, y: 40 }], version: 2 };
+  const v = serializeBoard([rect("a", 0, 0), pen]);
+  assert.match(v.text, /s1 pencil stroke at \(10,20\) v2/);
+  assert.equal(v.byAlias.get("s1"), pen);
+});

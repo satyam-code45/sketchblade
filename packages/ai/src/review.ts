@@ -59,6 +59,8 @@ Rules:
 - modify.value is always a string; numbers as digits, colours as hex.
 - version must be the version shown for that alias in the listing.
 - add uses board coordinates; place new nodes clear of existing ones.
+- To clear the board, remove every alias in the listing, strokes (s1, s2...) included.
+- Leave colour and fill unset on added shapes unless the user asks for a colour.
 - rationale is one sentence explaining the change as a whole.`;
 
 export const AnswerSchema = z.object({ reply: z.string() });

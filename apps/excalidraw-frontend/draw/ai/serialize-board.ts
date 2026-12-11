@@ -70,6 +70,16 @@ export function serializeBoard(shapes: Shape[], limit = 60): BoardView {
     lines.push(`${alias} text "${t.text}" at (${Math.round(t.x)},${Math.round(t.y)}) v${t.version ?? 0}`);
   });
 
+  // Freehand strokes and legacy circles: listed so "clear the board" can
+  // remove them too, which it could not when the model never saw them.
+  const strokes = shapes.filter((s) => s.type === "pencil" || s.type === "highlighter" || s.type === "circle");
+  strokes.slice(0, limit).forEach((s, i) => {
+    const alias = `s${i + 1}`;
+    byAlias.set(alias, s);
+    const at = s.type === "circle" ? { x: s.centerX, y: s.centerY } : s.points[0] ?? { x: 0, y: 0 };
+    lines.push(`${alias} ${s.type === "circle" ? "circle" : `${s.type} stroke`} at (${Math.round(at.x)},${Math.round(at.y)}) v${s.version ?? 0}`);
+  });
+
   return { text: lines.join("\n") || "(the board is empty)", byAlias, labelOf };
 }
 

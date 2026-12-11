@@ -4,6 +4,8 @@ export const IntentSchema = z.object({
   action: z.enum(["generate", "evaluate", "edit", "answer"]),
   // Rewritten as a standalone instruction, with pronouns resolved from history.
   instruction: z.string(),
+  // "clear the board and draw X": the new drawing replaces everything.
+  clearFirst: z.boolean(),
   reason: z.string(),
 });
 
@@ -22,4 +24,7 @@ Rules:
 - An empty board cannot be evaluated or edited. Prefer generate or answer.
 - Rewrite instruction so it stands alone, resolving "it" and "that" from the history.
 - Keep instruction close to their words. Do not invent requirements.
+- clearFirst is true only when they ask to clear, wipe or start over, or to replace
+  everything with the new drawing ("clear the board and draw X"). Otherwise false.
+  A request to clear and draw is generate, not edit.
 - reason is at most 8 words, for debugging.`;

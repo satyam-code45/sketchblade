@@ -42,7 +42,7 @@ export async function POST(req: Request) {
       schemaName: "intent",
     });
 
-    const { action, instruction } = routed.data;
+    const { action, instruction, clearFirst } = routed.data;
     log("info", "assistant_routed", { userId, roomId: room, action, reason: routed.data.reason });
 
     const context = `Board:\n${boardView}\n\nEarlier in this room:\n${history || "(nothing yet)"}\n\nRequest: ${instruction}`;
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
       await remember(room, `Drew “${diagram.title}”.`, {
         action, title: diagram.title, nodes: diagram.elements.length,
       });
-      return NextResponse.json({ action, diagram, model: result.model, usage: result.usage });
+      return NextResponse.json({ action, diagram, clearFirst, model: result.model, usage: result.usage });
     }
 
     if (action === "evaluate") {
