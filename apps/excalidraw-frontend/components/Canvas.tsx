@@ -657,9 +657,12 @@ export default function Canvas({
         </div>
       )}
 
-      {/* ── Center: tool palette ── */}
+      {/* ── Center: tool palette ──
+          Sits on the top edge whenever the visible canvas leaves room beside the
+          room card and the presence pill: from xl with the assistant closed,
+          from 2xl with it open (it takes 400px). Below that it drops under them. */}
       <div
-        className={`absolute left-1/2 top-[4.25rem] z-20 -translate-x-1/2 transition-[left] duration-200 ${sidebar ? "" : "xl:top-4"}`}
+        className={`absolute left-1/2 top-[4.25rem] z-20 -translate-x-1/2 transition-[left] duration-200 ${sidebar ? "2xl:top-4" : "xl:top-4"}`}
         style={{ left: sidebar ? "calc(50% - 190px)" : undefined }}
       >
         <div className="flex max-w-[calc(100vw-2rem)] items-center gap-0.5 overflow-x-auto rounded-xl [&_button]:shrink-0 [&>div]:shrink-0 border border-border/60 bg-background/90 p-1.5 shadow-lg backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -981,7 +984,7 @@ export default function Canvas({
         </div>
       )}
 
-      <FloatingToolbar game={gameRef.current} selection={selection} />
+      <FloatingToolbar game={gameRef.current} selection={selection} sidebar={sidebar} />
 
       <div
         className={`absolute bottom-4 z-30 flex items-center gap-2 transition-[right] duration-200 ${
