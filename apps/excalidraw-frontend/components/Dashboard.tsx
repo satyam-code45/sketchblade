@@ -16,6 +16,7 @@ import {
   LogOut,
   Github,
   Search,
+  ArrowRight,
 } from "lucide-react";
 import BoardThumb, { useBoard } from "./BoardThumb";
 import { HTTP_BACKEND } from "@/config";
@@ -30,6 +31,8 @@ interface Room {
   name: string | null;
   adminId: string;
   hasPassword: boolean;
+  // Owner's list only; null for rooms made before passwords were kept encrypted.
+  password?: string | null;
   createdAt: string;
 }
 
@@ -104,7 +107,7 @@ export default function Dashboard() {
       setCreatedRoom({ id: roomId, slug, name: trimmed, password: password ?? null });
       // Show it in the grid straight away; the refetch below only confirms it.
       setRooms((prev) => [
-        { id: roomId, slug, name: trimmed, adminId: "", hasPassword: !!password, createdAt: new Date().toISOString() },
+        { id: roomId, slug, name: trimmed, adminId: "", hasPassword: !!password, password: password ?? null, createdAt: new Date().toISOString() },
         ...prev.filter((r) => r.id !== roomId),
       ]);
       setNewRoomName("");
@@ -459,6 +462,7 @@ function RoomCard({
 }) {
   const board = useBoard(room.id);
   const [opening, setOpening] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const count = board !== "loading" && board ? board.shapes.length : null;
 
   return (
@@ -499,19 +503,40 @@ function RoomCard({
             )}
           </p>
         </div>
-        <div className="pointer-events-auto relative z-10 mt-auto flex items-center gap-1">
-          <Button size="sm" variant="ghost" className="-ml-2 gap-1.5 text-muted-foreground" onClick={onCopy}>
+        {/* Only the copy button is its own target; the rest of the row, "Open" included, clicks through to the card. */}
+        <div className="relative z-10 mt-auto flex items-center gap-1">
+          <Button size="sm" variant="ghost" className="pointer-events-auto -ml-2 gap-1.5 text-muted-foreground" onClick={onCopy}>
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
             {copied ? "Copied" : "Copy code"}
           </Button>
-          {/* Passwords are stored hashed, so the list can only say a room has one. */}
+          {/* Only the owner's own rooms are listed, so the password can be shown here. */}
           {room.hasPassword && (
-            <span className="inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground">
-              <Lock className="size-3.5" strokeWidth={1.5} />
-              Password
-            </span>
+            room.password ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="pointer-events-auto gap-1.5 text-muted-foreground"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide room password" : "Show room password"}
+              >
+                <Lock className="size-3.5" strokeWidth={1.5} />
+                <span className={showPassword ? "font-mono text-foreground" : ""}>{showPassword ? room.password : "Password"}</span>
+                {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              </Button>
+            ) : (
+              <span
+                className="pointer-events-auto inline-flex items-center gap-1.5 px-2 text-sm text-muted-foreground"
+                title="Set before passwords were kept for the owner, so it can't be shown"
+              >
+                <Lock className="size-3.5" strokeWidth={1.5} />
+                Password
+              </span>
+            )
           )}
-          <span className="ml-auto text-sm text-muted-foreground transition-colors group-hover:text-foreground">{opening ? "Opening" : "Open"}</span>
+          <span className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors group-hover:text-foreground">
+            {opening ? "Opening" : "Open"}
+            <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </span>
         </div>
       </div>
     </li>

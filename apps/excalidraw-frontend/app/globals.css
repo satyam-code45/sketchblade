@@ -120,6 +120,10 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Tailwind v4 dropped the hand cursor on buttons; clickable things show it. */
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, label[for] {
+    cursor: pointer;
+  }
 }
 
 /* Counts and costs line up column-wise instead of jittering. */
