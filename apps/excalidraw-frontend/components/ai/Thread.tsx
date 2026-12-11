@@ -78,7 +78,16 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
   useEffect(() => {
     fetch(`/api/rooms/${roomId}/messages`, { headers: auth(roomId) })
       .then((r) => r.json())
-      .then((b) => setTurns((b.messages ?? []).map(fromRow)))
+      // History goes in front of whatever was said while it loaded; replacing
+      // the thread wiped a message sent, or a reply received, in those seconds.
+      // A local turn the server already saved arrives in the history too, so it
+      // is dropped rather than shown twice.
+      .then((b) => {
+        const history: Turn[] = (b.messages ?? []).map(fromRow);
+        const ids = new Set(history.map((t) => t.id));
+        const saidByMe = new Set(history.filter((t) => t.who === "you").map((t) => t.text));
+        setTurns((now) => [...history, ...now.filter((t) => !ids.has(t.id) && !(t.who === "you" && saidByMe.has(t.text)))]);
+      })
       .catch(() => {});
   }, [roomId]);
 
