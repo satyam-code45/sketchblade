@@ -34,7 +34,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { Game, Tool, Shape, SelectionInfo } from "@/draw";
+import { Game, Tool, Shape, SelectionInfo, PreviewInfo } from "@/draw";
 import AISidebar from "@/components/ai/AISidebar";
 import FloatingToolbar from "@/components/FloatingToolbar";
 import StickerPicker from "@/components/StickerPicker";
@@ -189,7 +189,7 @@ export default function Canvas({
   const [selection, setSelection] = useState<SelectionInfo>(EMPTY_SELECTION);
   const [sidebar, setSidebar]     = useState(false);
   const [aiBusyBy, setAiBusyBy]   = useState<string | null>(null);
-  const [previewPending, setPreviewPending] = useState(false);
+  const [preview, setPreview] = useState<PreviewInfo>(null);
 
   // ── Bootstrap game ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -207,7 +207,7 @@ export default function Canvas({
     game.onAIActivity = setAiBusyBy;
     // Anything inserted should be immediately draggable.
     game.onInsert = () => setSelectedTool("select");
-    game.onPreviewChange = setPreviewPending;
+    game.onPreviewChange = setPreview;
 
     // Observe the element rather than the window: the canvas is sized by CSS,
     // and measuring the window instead let the backing buffer drift from the
@@ -931,27 +931,49 @@ export default function Canvas({
         </div>
       )}
 
-      {previewPending && (
-        <div className="absolute left-1/2 top-[4.75rem] z-30 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-primary/40 bg-background/95 px-3 py-2 shadow-lg backdrop-blur-md duration-150 animate-in fade-in slide-in-from-top-1">
-          <span className="size-1.5 animate-pulse rounded-full bg-primary" />
-          <p className="text-[11px] text-muted-foreground">
-            <span className="font-medium text-foreground">Suggestion not placed yet</span>
-            {" — "}<kbd className="font-mono">Enter</kbd> to place · <kbd className="font-mono">Esc</kbd> to discard
-          </p>
-          <button
-            onClick={() => gameRef.current?.requestPlacePreview?.()}
-            className="h-6 rounded-lg bg-primary px-2.5 text-[11px] font-medium text-primary-foreground transition-all hover:brightness-110 active:scale-95"
+      {preview && (() => {
+        // Pinned under the proposal like the landing page card; flips above it
+        // near the bottom edge and stays inside the window while panning.
+        const W = 300, H = 132, gap = 12;
+        // The canvas, not the window: the assistant panel takes the right side.
+        const cw = canvasRef.current?.clientWidth ?? 1280;
+        // The open assistant panel covers the right 400px on wide screens.
+        const vw = sidebar && cw >= 1024 ? cw - 400 : cw;
+        const vh = canvasRef.current?.clientHeight ?? 800;
+        const below = preview.box.y + preview.box.height + gap;
+        const top = below + H < vh - 72 ? below : preview.box.y - H - gap;
+        const style = {
+          width: W,
+          left: Math.min(Math.max(preview.box.x, 16), vw - W - 16),
+          top: Math.min(Math.max(top, 72), vh - H - 72),
+        };
+        return (
+          <div
+            className="absolute z-30 rounded-xl border border-border bg-card p-3 text-sm shadow-[0_16px_32px_-12px_rgba(0,0,0,0.35)] duration-150 animate-in fade-in"
+            style={style}
+            role="dialog"
+            aria-label="Assistant suggestion"
           >
-            Place
-          </button>
-          <button
-            onClick={() => gameRef.current?.requestDiscardPreview?.()}
-            className="h-6 rounded-lg border border-border/60 px-2.5 text-[11px] transition-colors hover:bg-accent"
-          >
-            Discard
-          </button>
-        </div>
-      )}
+            <p className="text-muted-foreground">Assistant</p>
+            <p className="mt-1 line-clamp-3">{preview.label || "Suggested change"}</p>
+            <div className="mt-3 flex items-center gap-2">
+              <button
+                onClick={() => gameRef.current?.requestPlacePreview?.()}
+                className="h-8 rounded-md bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-[background-color,transform] hover:bg-primary/90 active:scale-[0.97]"
+              >
+                Accept
+              </button>
+              <button
+                onClick={() => gameRef.current?.requestDiscardPreview?.()}
+                className="h-8 rounded-md border border-input px-3 text-[13px] transition-[background-color,transform] hover:bg-accent active:scale-[0.97]"
+              >
+                Dismiss
+              </button>
+              <span className="ml-auto text-[11px] text-muted-foreground"><kbd className="font-mono">Enter</kbd> / <kbd className="font-mono">Esc</kbd></span>
+            </div>
+          </div>
+        );
+      })()}
 
       {aiBusyBy && (
         <div className="absolute bottom-16 right-4 z-30 rounded-lg border border-border/60 bg-background/90 px-3 py-1.5 text-xs text-muted-foreground shadow-lg backdrop-blur-md">

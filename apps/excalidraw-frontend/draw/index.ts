@@ -32,6 +32,7 @@ export type Shape =
   | (BaseShape & { type: "video";       x: number; y: number; width: number; height: number; url: string; poster?: string });
 
 export type VideoShape = Extract<Shape, { type: "video" }>;
+export type PreviewInfo = { label: string; box: { x: number; y: number; width: number; height: number } } | null;
 
 export interface SelectionInfo {
   count: number;
@@ -152,6 +153,11 @@ export class Game {
   // Rendered translucent on top and never broadcast or persisted. Used for the
   // AI generating placeholder and, later, proposed edits awaiting approval.
   private previewShapes: Shape[] = [];
+  // An edit's other half: shapes it would change (drawn faint under their new
+  // version) and shapes it would remove (drawn dashed red).
+  private previewHide = new Set<string>();
+  private previewRemove = new Set<string>();
+  private previewLabel = "";
 
   private onTextRequest?: (sx: number, sy: number, cx: number, cy: number) => void;
   private onZoomChange?: (zoom: number) => void;
@@ -165,7 +171,9 @@ export class Game {
   // Lets the thread drop a pending proposal when the canvas is used instead.
   requestDiscardPreview?: () => void;
   requestPlacePreview?: () => void;
-  onPreviewChange?: (active: boolean) => void;
+  // Where the pending proposal sits on screen, so the page can pin its card
+  // beside it; null when nothing is pending. Fires again on every pan or zoom.
+  onPreviewChange?: (info: PreviewInfo) => void;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -369,20 +377,44 @@ export class Game {
     }));
   }
 
-  setPreview(shapes: Shape[]) {
+  setPreview(shapes: Shape[], opts: { hide?: string[]; remove?: string[]; label?: string } = {}) {
     this.previewShapes = shapes;
+    this.previewHide = new Set(opts.hide ?? []);
+    this.previewRemove = new Set(opts.remove ?? []);
+    this.previewLabel = opts.label ?? "";
+    // A selection box around unrelated shapes would read as part of the proposal.
+    if (this.hasPreview() && this.selectedIds.size) { this.selectedIds = new Set(); this.emitSelectionChange(); }
     this.clearCanvas();
-    this.onPreviewChange?.(shapes.length > 0);
+    if (!this.hasPreview()) this.onPreviewChange?.(null);
   }
 
   clearPreview() {
-    if (this.previewShapes.length === 0) return;
+    if (!this.hasPreview()) return;
     this.previewShapes = [];
+    this.previewHide = new Set();
+    this.previewRemove = new Set();
     this.clearCanvas();
-    this.onPreviewChange?.(false);
+    this.onPreviewChange?.(null);
   }
 
-  hasPreview() { return this.previewShapes.length > 0; }
+  hasPreview() { return this.previewShapes.length > 0 || this.previewRemove.size > 0; }
+
+  // Screen box around everything the proposal touches.
+  private previewInfo(): PreviewInfo {
+    const touched = this.existingShapes.filter((s) => s.id && (this.previewHide.has(s.id) || this.previewRemove.has(s.id)));
+    const all = [...this.previewShapes, ...touched];
+    if (all.length === 0) return null;
+    const b = this.getPaddedBounds(all, 10);
+    return {
+      label: this.previewLabel,
+      box: {
+        x: b.minX * this.zoom + this.panX,
+        y: b.minY * this.zoom + this.panY,
+        width: (b.maxX - b.minX) * this.zoom,
+        height: (b.maxY - b.minY) * this.zoom,
+      },
+    };
+  }
 
   addShapes(shapes: Shape[]) {
     if (shapes.length === 0) return;
@@ -775,14 +807,30 @@ export class Game {
     ctx.lineWidth   = 2;
     ctx.lineCap     = "round";
     ctx.lineJoin    = "round";
-    this.existingShapes.forEach((s) => this.drawShape(s));
-    if (this.previewShapes.length) {
-      ctx.globalAlpha = 0.45;
-      this.previewShapes.forEach((s) => this.drawShape(s));
-      ctx.globalAlpha = 1;
-    }
+    // A pending proposal reads like the landing page: dashed and in the accent
+    // colour until accepted, removals dashed red, changed shapes faint beneath
+    // their new version.
+    const accent = this.bgIsLight ? "#3b63d6" : "#7aa7f0";
+    const dashed = (shape: Shape, color: string) => {
+      ctx.save();
+      ctx.setLineDash([6 / this.zoom, 5 / this.zoom]);
+      this.drawShape({ ...shape, color } as Shape);
+      ctx.restore();
+    };
+    this.existingShapes.forEach((s) => {
+      if (s.id && this.previewRemove.has(s.id)) return dashed(s, "#e5484d");
+      if (s.id && this.previewHide.has(s.id)) {
+        ctx.globalAlpha = 0.2;
+        this.drawShape(s);
+        ctx.globalAlpha = 1;
+        return;
+      }
+      this.drawShape(s);
+    });
+    this.previewShapes.forEach((s) => dashed(s, accent));
     this.drawSelectionOverlay();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (this.hasPreview()) this.onPreviewChange?.(this.previewInfo());
   }
 
   private drawGrid() {
@@ -1284,7 +1332,7 @@ export class Game {
     if (e.button !== 0) return;
 
     // Using the canvas while a suggestion hangs there is a decision: drop it.
-    if (this.previewShapes.length > 0 && this.selectedTool !== "hand") {
+    if (this.hasPreview() && this.selectedTool !== "hand") {
       this.requestDiscardPreview?.();
     }
 

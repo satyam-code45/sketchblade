@@ -94,7 +94,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
   // panel shows, so both routes agree.
   useEffect(() => {
     if (!game) return;
-    const pendingId = () => turns.find((t) => t.pending && t.proposedShapes)?.id;
+    const pendingId = () => turns.find((t) => t.pending && (t.proposedShapes || t.changes))?.id;
     game.requestPlacePreview = () => { const id = pendingId(); if (id !== undefined) resolve(id, true); };
     game.requestDiscardPreview = () => { const id = pendingId(); if (id !== undefined) resolve(id, false); };
     return () => { game.requestPlacePreview = undefined; game.requestDiscardPreview = undefined; };
@@ -132,7 +132,10 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
         const shapes = compileDiagram(body.diagram, origin);
 
         // Show it in place first; nothing is committed until they say so.
-        game.setPreview(shapes);
+        game.setPreview(shapes, {
+          label: body.clearFirst === true ? `Replace the board with “${body.diagram.title}”.` : `Add “${body.diagram.title}”.`,
+          remove: body.clearFirst === true ? game.existingShapes.map((s) => s.id).filter((id): id is string => !!id) : [],
+        });
         game.centreOn({ x: origin.x + spanX / 2, y: origin.y + spanY / 2 });
         say({
           id: `ai-${Date.now()}`, who: "ai", name: "Assistant",
@@ -148,7 +151,23 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
         say({ id: `ai-${Date.now()}`, who: "ai", name: "Assistant", text: body.evaluation.summary, findings: body.evaluation.findings });
       } else if (body.action === "edit") {
         const classified = classifyDiff(body.diff, board.byAlias, game.existingShapes, board.labelOf);
-        game.setPreview(classified.filter((c) => c.kind === "add" && c.status === "applicable").map((c) => (c as { shape: Shape }).shape));
+        const live = classified.filter((c) => c.status === "applicable");
+        // Changed shapes are previewed as their new version over a faint copy of the old.
+        const changedIds = [...new Set(live.filter((c) => c.kind === "modify").map((c) => (c as { id: string }).id))];
+        const changed = changedIds.flatMap((id) => {
+          const base = game.existingShapes.find((s) => s.id === id);
+          if (!base) return [];
+          return [live.filter((c) => c.kind === "modify" && (c as { id: string }).id === id)
+            .reduce((sh, c) => applyToShape(sh, (c as { field: string }).field, (c as { value: string }).value), base)];
+        });
+        game.setPreview(
+          [...live.filter((c) => c.kind === "add").map((c) => (c as { shape: Shape }).shape), ...changed],
+          {
+            label: body.diff.rationale,
+            hide: changedIds,
+            remove: live.filter((c) => c.kind === "remove").map((c) => (c as { id: string }).id),
+          },
+        );
         say({ id: `ai-${Date.now()}`, who: "ai", name: "Assistant", text: body.diff.rationale, changes: classified, pending: true });
       } else {
         say({ id: `ai-${Date.now()}`, who: "ai", name: "Assistant", text: body.text });
@@ -273,7 +292,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
                 <p className="nums mt-0.5 text-[12px] text-muted-foreground">
                   {t.diagram?.nodes} nodes, outlined on the canvas below your work
                 </p>
-                <Actions primary="Place it" onPrimary={() => resolve(t.id, true)} onDiscard={() => resolve(t.id, false)} />
+                <Actions primary="Accept" onPrimary={() => resolve(t.id, true)} onDiscard={() => resolve(t.id, false)} />
               </div>
             )}
 
@@ -325,7 +344,7 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
                     </li>
                   ))}
                 </ul>
-                {t.pending && <Actions primary="Apply" onPrimary={() => resolve(t.id, true)} onDiscard={() => resolve(t.id, false)} />}
+                {t.pending && <Actions primary="Accept" onPrimary={() => resolve(t.id, true)} onDiscard={() => resolve(t.id, false)} />}
               </div>
             )}
           </article>
@@ -448,7 +467,7 @@ function Actions({ primary, onPrimary, onDiscard }: { primary: string; onPrimary
         {primary}
       </button>
       <button onClick={onDiscard} className="h-8 rounded-lg border border-border px-3 text-[12px] transition-colors hover:bg-accent">
-        Discard
+        Dismiss
       </button>
     </div>
   );
