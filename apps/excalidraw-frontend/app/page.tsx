@@ -152,24 +152,46 @@ export default function Page() {
         </section>
       </main>
 
-      <footer data-reveal className="border-t border-border px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 text-sm text-muted-foreground sm:flex-row sm:items-center">
-          <div className="flex items-center gap-2.5 text-[15px] font-medium text-foreground">
-            <Image src="/logo.png" alt="" width={28} height={28} className="rounded-md" />
-            SketchBlade
+      {/* No data-reveal here: the footer sits at the very bottom, so it never
+          clears the observer's -12% bottom margin and would stay invisible. */}
+      <footer className="border-t border-border px-4 pb-8 pt-14 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-col justify-between gap-10 sm:flex-row">
+            <div className="max-w-xs">
+              <Link href="/" className="flex items-center gap-2.5 text-[15px] font-medium">
+                <Image src="/logo.png" alt="" width={28} height={28} className="rounded-md" />
+                SketchBlade
+              </Link>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                A shared whiteboard for sketching systems together, with an assistant in the room.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-x-16 text-sm">
+              <div className="flex flex-col gap-2">
+                <p className="mb-1 font-medium text-foreground">Product</p>
+                {[
+                  ["#features", "Features"],
+                  ["#assistant", "Assistant"],
+                  ["#how-it-works", "How it works"],
+                  ["#try", "Try the pencil"],
+                ].map(([href, label]) => (
+                  <a key={href} href={href} className="text-muted-foreground transition-colors hover:text-foreground">
+                    {label}
+                  </a>
+                ))}
+              </div>
+              <div className="flex flex-col gap-2">
+                <p className="mb-1 font-medium text-foreground">Get started</p>
+                <Link href="/sign-up" className="text-muted-foreground transition-colors hover:text-foreground">Create an account</Link>
+                <Link href="/sign-in" className="text-muted-foreground transition-colors hover:text-foreground">Sign in</Link>
+                <Link href="/dashboard" className="text-muted-foreground transition-colors hover:text-foreground">Your rooms</Link>
+                <a href={REPO} target="_blank" rel="noopener noreferrer" className="text-muted-foreground transition-colors hover:text-foreground">GitHub</a>
+              </div>
+            </div>
           </div>
-          <nav className="flex gap-6">
-            <a href="#features" className="transition-colors hover:text-foreground">
-              Features
-            </a>
-            <Link href="/sign-in" className="transition-colors hover:text-foreground">
-              Sign in
-            </Link>
-            <a href={REPO} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-foreground">
-              GitHub
-            </a>
-          </nav>
-          <p>Open source under MIT</p>
+          <div className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">
+            <p>© {new Date().getFullYear()} SketchBlade</p>
+          </div>
         </div>
       </footer>
     </div>
