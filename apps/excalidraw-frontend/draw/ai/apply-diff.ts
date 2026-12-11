@@ -1,5 +1,6 @@
 import type { Shape } from "..";
-import type { EditDiff } from "@repo/ai";
+import type { DiagramNode, EditDiff } from "@repo/ai";
+import { anchorPoints } from "./diagram-to-shapes.ts";
 
 export type Status = "applicable" | "stale" | "orphaned" | "unsupported";
 
@@ -54,6 +55,8 @@ export function classifyDiff(
       });
     }
   }
+
+  snapArrows(changes, current);
 
   for (const m of diff.modify) {
     let target = byAlias.get(m.ref);
@@ -131,4 +134,41 @@ function toShape(a: EditDiff["add"][number]): Shape {
     // No colour or fill: the board's ink, readable on either theme.
     strokeWidth: 2,
   };
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+const boxOf = (s: Shape): Box | null =>
+  s.type === "rect" || s.type === "diamond" || s.type === "image" || s.type === "video"
+    ? { x: s.x, y: s.y, width: s.width, height: s.height }
+    : s.type === "ellipse"
+      ? { x: s.centerX - s.rx, y: s.centerY - s.ry, width: s.rx * 2, height: s.ry * 2 }
+      : null;
+// How far a point is from a box; 0 inside it.
+const gap = (b: Box, x: number, y: number) =>
+  Math.hypot(Math.max(b.x - x, 0, x - b.x - b.width), Math.max(b.y - y, 0, y - b.y - b.height));
+
+// Models are loose with arrow coordinates: an arrow meant to join two boxes
+// starts inside one or ends on a corner. Each added arrow whose ends sit near
+// two different boxes is redrawn edge to edge, the way generated diagrams are.
+export function snapArrows(changes: Change[], current: Shape[]) {
+  const boxes = [...current, ...changes.flatMap((c) => (c.kind === "add" ? [c.shape] : []))]
+    .map(boxOf).filter((b): b is Box => !!b);
+  const nearest = (x: number, y: number) => {
+    let best: { b: Box; d: number } | null = null;
+    for (const b of boxes) { const d = gap(b, x, y); if (!best || d < best.d) best = { b, d }; }
+    return best && best.d <= 120 ? best.b : null;
+  };
+  changes.forEach((c, i) => {
+    if (c.kind !== "add" || c.shape.type !== "arrow") return;
+    const a = c.shape;
+    const from = nearest(a.startX, a.startY), to = nearest(a.endX, a.endY);
+    if (!from || !to || from === to) return;
+    Object.assign(a, anchorPoints(from as DiagramNode, to as DiagramNode, { x: 0, y: 0 }));
+    // Its label is the text added right after it; keep it at the new midpoint.
+    const label = changes[i + 1];
+    if (label?.kind === "add" && label.shape.type === "text") {
+      label.shape.x = (a.startX + a.endX) / 2 + 6;
+      label.shape.y = (a.startY + a.endY) / 2 - 6;
+    }
+  });
 }

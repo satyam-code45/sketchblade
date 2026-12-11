@@ -58,7 +58,20 @@ Rules:
   the box itself. A box holds no text of its own.
 - modify.value is always a string; numbers as digits, colours as hex.
 - version must be the version shown for that alias in the listing.
-- add uses board coordinates; place new nodes clear of existing ones.
+- add.label is the words shown on the shape ("Cache"), never an alias like n1 or e3L.
+- add uses the exact board coordinates from the listing. A box is never smaller
+  than 160x70; a normal one is about 200x90. It must not overlap any box.
+- "Between A and B": if the free gap between their boxes is wider than the new box
+  plus 80, centre it in the gap on their row. Otherwise put it below them, centred
+  between them, 60 below the lower box's bottom edge, and route the arrows down to
+  it and back up.
+- Putting a node between two connected nodes is a reroute: remove the arrow that
+  joined them and add one into the new node and one out of it.
+- To reroute a connection, remove the old arrow and add the new ones. Arrows have
+  no width or height to modify.
+- For an added arrow, (x,y) is its start and (x+width, y+height) its end, so
+  width and height may be negative. Start and end on the edges of the boxes it joins.
+- To move or resize a shape, modify its x, y, width or height.
 - To clear the board, remove every alias in the listing, strokes (s1, s2...) included.
 - Leave colour and fill unset on added shapes unless the user asks for a colour.
 - rationale is one sentence explaining the change as a whole.`;

@@ -60,7 +60,8 @@ export function serializeBoard(shapes: Shape[], limit = 60): BoardView {
     byAlias.set(alias, a);
     const from = nearest(boxes, a.startX, a.startY, byAlias);
     const to = nearest(boxes, a.endX, a.endY, byAlias);
-    lines.push(`${alias} ${from ?? "?"} -> ${to ?? "?"} v${a.version ?? 0}`);
+    const pt = (x: number, y: number) => `(${Math.round(x)},${Math.round(y)})`;
+    lines.push(`${alias} ${a.type} ${from ?? "?"} -> ${to ?? "?"} from ${pt(a.startX, a.startY)} to ${pt(a.endX, a.endY)} v${a.version ?? 0}`);
   });
 
   const loose = texts.filter((t) => !claimed.has(t));
@@ -76,11 +77,23 @@ export function serializeBoard(shapes: Shape[], limit = 60): BoardView {
   strokes.slice(0, limit).forEach((s, i) => {
     const alias = `s${i + 1}`;
     byAlias.set(alias, s);
-    const at = s.type === "circle" ? { x: s.centerX, y: s.centerY } : s.points[0] ?? { x: 0, y: 0 };
-    lines.push(`${alias} ${s.type === "circle" ? "circle" : `${s.type} stroke`} at (${Math.round(at.x)},${Math.round(at.y)}) v${s.version ?? 0}`);
+    // The box it covers, top-left plus size, like every other line.
+    const xs = s.type === "circle" ? [s.centerX - s.radius, s.centerX + s.radius] : s.points.map((q) => q.x);
+    const ys = s.type === "circle" ? [s.centerY - s.radius, s.centerY + s.radius] : s.points.map((q) => q.y);
+    const x0 = Math.min(...xs, Infinity), y0 = Math.min(...ys, Infinity);
+    const w = Math.max(...xs, -Infinity) - x0, h = Math.max(...ys, -Infinity) - y0;
+    lines.push(`${alias} ${s.type === "circle" ? "circle" : `${s.type} stroke`} at (${Math.round(x0)},${Math.round(y0)}) ${Math.round(w)}x${Math.round(h)} v${s.version ?? 0}`);
   });
 
-  return { text: lines.join("\n") || "(the board is empty)", byAlias, labelOf };
+  if (lines.length === 0) return { text: "(the board is empty)", byAlias, labelOf };
+  // The extent of everything listed, so new work can go in clear space and
+  // edits can be placed relative to what is there.
+  const nums = lines.flatMap((l) => [...l.matchAll(/\((-?\d+),(-?\d+)\)(?: (\d+)x(\d+))?/g)]
+    .flatMap((m) => [[+m[1]!, +m[2]!], [+m[1]! + +(m[3] ?? 0), +m[2]! + +(m[4] ?? 0)]]));
+  const minX = Math.min(...nums.map((n) => n[0]!)), minY = Math.min(...nums.map((n) => n[1]!));
+  const maxX = Math.max(...nums.map((n) => n[0]!)), maxY = Math.max(...nums.map((n) => n[1]!));
+  const header = `Coordinates are board units; x grows right, y grows down. "at (x,y) WxH" is a top-left corner and size.\nBoard extent: (${minX},${minY}) to (${maxX},${maxY}).`;
+  return { text: `${header}\n${lines.join("\n")}`, byAlias, labelOf };
 }
 
 function nearest(boxes: Shape[], x: number, y: number, byAlias: Map<string, Shape>): string | null {

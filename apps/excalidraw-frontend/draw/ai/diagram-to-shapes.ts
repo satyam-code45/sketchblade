@@ -27,23 +27,31 @@ export function wrapLabel(text: string, boxWidth: number): string[] {
   return lines.slice(0, 3);
 }
 
-// Attach to the facing edge rather than centre-to-centre, or arrows cut
-// straight through their own boxes.
-export function anchorPoints(from: DiagramNode, to: DiagramNode, o: { x: number; y: number }) {
-  const fx = o.x + from.x, fy = o.y + from.y;
-  const tx = o.x + to.x, ty = o.y + to.y;
-  const fcx = fx + from.width / 2, fcy = fy + from.height / 2;
-  const tcx = tx + to.width / 2, tcy = ty + to.height / 2;
-  const dx = tcx - fcx, dy = tcy - fcy;
-
-  if (Math.abs(dy) >= Math.abs(dx)) {
-    return dy > 0
-      ? { startX: fcx, startY: fy + from.height, endX: tcx, endY: ty }
-      : { startX: fcx, startY: fy, endX: tcx, endY: ty + to.height };
+// Attach to the facing edges rather than centre-to-centre, or arrows cut
+// straight through their own boxes. The axis is the one with the wider gap
+// between the boxes; where they overlap on the other axis the arrow runs
+// straight through the middle of that overlap.
+type Rect = Pick<DiagramNode, "x" | "y" | "width" | "height">;
+export function anchorPoints(from: Rect, to: Rect, o: { x: number; y: number }) {
+  const f = { l: o.x + from.x, t: o.y + from.y, r: o.x + from.x + from.width, b: o.y + from.y + from.height };
+  const t = { l: o.x + to.x, t: o.y + to.y, r: o.x + to.x + to.width, b: o.y + to.y + to.height };
+  const hGap = Math.max(t.l - f.r, f.l - t.r);
+  const vGap = Math.max(t.t - f.b, f.t - t.b);
+  // Shared span on one axis, or each box's own centre when they share none.
+  const along = (a1: number, a2: number, b1: number, b2: number) => {
+    const lo = Math.max(a1, b1), hi = Math.min(a2, b2);
+    return lo <= hi ? [(lo + hi) / 2, (lo + hi) / 2] : [(a1 + a2) / 2, (b1 + b2) / 2];
+  };
+  if (vGap >= hGap) {
+    const [sx, ex] = along(f.l, f.r, t.l, t.r);
+    return t.t >= f.b
+      ? { startX: sx!, startY: f.b, endX: ex!, endY: t.t }
+      : { startX: sx!, startY: f.t, endX: ex!, endY: t.b };
   }
-  return dx > 0
-    ? { startX: fx + from.width, startY: fcy, endX: tx, endY: tcy }
-    : { startX: fx, startY: fcy, endX: tx + to.width, endY: tcy };
+  const [sy, ey] = along(f.t, f.b, t.t, t.b);
+  return t.l >= f.r
+    ? { startX: f.r, startY: sy!, endX: t.l, endY: ey! }
+    : { startX: f.l, startY: sy!, endX: t.r, endY: ey! };
 }
 
 export function compileDiagram(

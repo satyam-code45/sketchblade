@@ -25,7 +25,7 @@ test("arrows resolve to the nearest boxes at each end", () => {
     rect("b", 400, 0),
     { type: "arrow", id: "e", startX: 200, startY: 40, endX: 400, endY: 40, version: 2 },
   ];
-  assert.match(serializeBoard(shapes).text, /e1 n1 -> n2 v2/);
+  assert.match(serializeBoard(shapes).text, /e1 arrow n1 -> n2 from \(\d+,\d+\) to \(\d+,\d+\) v2/);
 });
 
 test("aliases map back to the real shapes", () => {
@@ -63,6 +63,11 @@ test("an unlabelled box has no label alias", () => {
 test("freehand strokes are listed so clearing the board can remove them", () => {
   const pen: Shape = { type: "pencil", id: "p", points: [{ x: 10, y: 20 }, { x: 30, y: 40 }], version: 2 };
   const v = serializeBoard([rect("a", 0, 0), pen]);
-  assert.match(v.text, /s1 pencil stroke at \(10,20\) v2/);
+  assert.match(v.text, /s1 pencil stroke at \(10,20\) 20x20 v2/);
   assert.equal(v.byAlias.get("s1"), pen);
+});
+
+test("the listing states the board's extent so placements can be exact", () => {
+  const v = serializeBoard([rect("a", 0, 0), rect("b", 400, 100)]);
+  assert.match(v.text, /Board extent: \(0,0\) to \(600,180\)/);
 });

@@ -115,3 +115,14 @@ test("editing a standalone text still works", () => {
   );
   assert.equal(changes[0]!.status, "applicable");
 });
+
+test("an added arrow is snapped edge to edge between the boxes it was aimed at", () => {
+  const api: Shape = { type: "rect", id: "a", x: 0, y: 0, width: 200, height: 100, version: 1 };
+  const db: Shape = { type: "rect", id: "b", x: 0, y: 300, width: 200, height: 100, version: 1 };
+  const changes = classifyDiff(
+    { add: [{ type: "arrow", label: "", x: 120, y: 50, width: -40, height: 330 }], modify: [], remove: [], rationale: "" },
+    new Map(), [api, db],
+  );
+  const arrow = (changes[0] as { shape: Shape & { startX: number; startY: number; endX: number; endY: number } }).shape;
+  assert.deepEqual([arrow.startX, arrow.startY, arrow.endX, arrow.endY], [100, 100, 100, 300]);
+});

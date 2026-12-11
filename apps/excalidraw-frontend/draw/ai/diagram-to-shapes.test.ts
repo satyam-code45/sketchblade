@@ -70,3 +70,10 @@ test("assistant shapes carry no colour or fill, so they use the board's ink", ()
     assert.equal((s as { fillColor?: string }).fillColor, undefined, `${s.type} has a fill`);
   }
 });
+
+test("boxes that overlap sideways are joined by a straight vertical arrow through the overlap", () => {
+  const api = node("a", { x: 600, y: 400, width: 240, height: 90 });
+  const cache = node("c", { x: 800, y: 550, width: 160, height: 90 });
+  assert.deepEqual(anchorPoints(api, cache, { x: 0, y: 0 }), { startX: 820, startY: 490, endX: 820, endY: 550 });
+  assert.deepEqual(anchorPoints(cache, api, { x: 0, y: 0 }), { startX: 820, startY: 550, endX: 820, endY: 490 });
+});
