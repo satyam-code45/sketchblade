@@ -10,6 +10,20 @@ configDotenv({ path: path.resolve(process.cwd(), "../../.env"), override: false 
 // so config.ts defaults to "/api"
 delete process.env.NEXT_PUBLIC_HTTP_BACKEND;
 
-const nextConfig: NextConfig = {};
+// Sent on every page: no other site may frame these pages (clickjacking), the
+// browser must trust declared content types, and links to other sites carry
+// only the origin.
+const securityHeaders = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
+const nextConfig: NextConfig = {
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
+};
 
 export default nextConfig;
