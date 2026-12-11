@@ -116,8 +116,6 @@ function toShape(a: EditDiff["add"][number]): Shape {
       centerY: a.y + a.height / 2,
       rx: a.width / 2,
       ry: a.height / 2,
-      color: "#2563eb",
-      fillColor: "#dbeafe",
       strokeWidth: 2,
     };
   }
@@ -125,11 +123,12 @@ function toShape(a: EditDiff["add"][number]): Shape {
     return { type: "text", x: a.x, y: a.y, text: a.label, fontSize: 16 };
   }
   if (a.type === "arrow") {
-    return { type: "arrow", startX: a.x, startY: a.y, endX: a.x + a.width, endY: a.y + a.height, color: "#64748b", strokeWidth: 2 };
+    return { type: "arrow", startX: a.x, startY: a.y, endX: a.x + a.width, endY: a.y + a.height, strokeWidth: 2 };
   }
   return {
     type: a.type === "diamond" ? "diamond" : "rect",
     x: a.x, y: a.y, width: a.width, height: a.height,
-    color: "#2563eb", fillColor: "#dbeafe", strokeWidth: 2,
+    // No colour or fill: the board's ink, readable on either theme.
+    strokeWidth: 2,
   };
 }

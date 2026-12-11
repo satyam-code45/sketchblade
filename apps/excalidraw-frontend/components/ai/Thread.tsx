@@ -18,6 +18,8 @@ type Turn = {
   streaming?: boolean;
   diagram?: { title: string; nodes: number; centre: { x: number; y: number } };
   proposedShapes?: Shape[];
+  // Placing it removes everything already on the board ("clear and draw X").
+  clearFirst?: boolean;
   findings?: Finding[];
   changes?: Change[];
   pending?: boolean;
@@ -58,8 +60,10 @@ const myUserId = (): string | null => {
 };
 
 // Place new work below what is already drawn rather than over the top of it.
-function placeBelow(game: Game, spanX: number, spanY: number) {
+function placeBelow(game: Game, spanX: number, spanY: number, replacing = false) {
   const b = game.getContentBounds();
+  // Replacing the board: take the old drawing's place rather than going below it.
+  if (b && replacing) return { x: b.minX, y: b.minY };
   const view = game.getViewportCenter();
   if (!b) return { x: view.x - spanX / 2, y: view.y - spanY / 2 };
   return { x: b.minX, y: b.maxY + 80 };
@@ -124,17 +128,20 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
       if (body.action === "generate") {
         const spanX = Math.max(...body.diagram.elements.map((e: { x: number; width: number }) => e.x + e.width), 0);
         const spanY = Math.max(...body.diagram.elements.map((e: { y: number; height: number }) => e.y + e.height), 0);
-        const origin = placeBelow(game, spanX, spanY);
-        const shapes = compileDiagram(body.diagram, origin, game.theme);
+        const origin = placeBelow(game, spanX, spanY, body.clearFirst === true);
+        const shapes = compileDiagram(body.diagram, origin);
 
         // Show it in place first; nothing is committed until they say so.
         game.setPreview(shapes);
         game.centreOn({ x: origin.x + spanX / 2, y: origin.y + spanY / 2 });
         say({
           id: `ai-${Date.now()}`, who: "ai", name: "Assistant",
-          text: `Ready to place “${body.diagram.title}”.`,
+          text: body.clearFirst === true
+            ? `Ready to replace the board with “${body.diagram.title}”.`
+            : `Ready to place “${body.diagram.title}”.`,
           diagram: { title: body.diagram.title, nodes: body.diagram.elements.length, centre: { x: origin.x + spanX / 2, y: origin.y + spanY / 2 } },
           proposedShapes: shapes,
+          clearFirst: body.clearFirst === true,
           pending: true,
         });
       } else if (body.action === "evaluate") {
@@ -153,33 +160,41 @@ export default function Thread({ game, roomId }: { game: Game | null; roomId: st
     }
   };
 
+  // The board changes happen here, outside the state update: React may run an
+  // updater during render (and twice in dev), and changing the canvas from
+  // inside one updates another component mid-render.
   const resolve = (id: string | number, accept: boolean) => {
-    setTurns((prev) => prev.map((t) => {
-      if (t.id !== id) return t;
-
-      if (t.proposedShapes) {
-        if (accept && game) game.addShapes(t.proposedShapes);
+    const t = turns.find((x) => x.id === id);
+    if (!t) return;
+    if (accept && game && t.proposedShapes) {
+      // One diff, so a single undo brings the old board back.
+      if (t.clearFirst) {
+        game.applyDiff({ add: t.proposedShapes, modify: [], removeIds: game.existingShapes.map((s) => s.id).filter((id): id is string => !!id) });
+      } else game.addShapes(t.proposedShapes);
+    }
+    if (accept && game && !t.proposedShapes && t.changes) {
+      const live = t.changes.filter((c) => c.status === "applicable");
+      game.applyDiff({
+        add: live.filter((c) => c.kind === "add").map((c) => (c as { shape: Shape }).shape),
+        modify: live.filter((c) => c.kind === "modify").map((c) => {
+          const m = c as { id: string; field: string; value: string };
+          return { id: m.id, apply: (s: Shape) => applyToShape(s, m.field, m.value) };
+        }),
+        removeIds: live.filter((c) => c.kind === "remove").map((c) => (c as { id: string }).id),
+      });
+    }
+    setTurns((prev) => prev.map((x) => {
+      if (x.id !== id) return x;
+      if (x.proposedShapes) {
         return {
-          ...t,
+          ...x,
           pending: false,
           proposedShapes: undefined,
-          text: accept ? `Placed “${t.diagram?.title}”.` : `Discarded “${t.diagram?.title}”.`,
+          text: accept ? `Placed “${x.diagram?.title}”.` : `Discarded “${x.diagram?.title}”.`,
         };
       }
-
-      if (!t.changes) return t;
-      if (accept && game) {
-        const live = t.changes.filter((c) => c.status === "applicable");
-        game.applyDiff({
-          add: live.filter((c) => c.kind === "add").map((c) => (c as { shape: Shape }).shape),
-          modify: live.filter((c) => c.kind === "modify").map((c) => {
-            const m = c as { id: string; field: string; value: string };
-            return { id: m.id, apply: (s: Shape) => applyToShape(s, m.field, m.value) };
-          }),
-          removeIds: live.filter((c) => c.kind === "remove").map((c) => (c as { id: string }).id),
-        });
-      }
-      return { ...t, pending: false, text: accept ? `${t.text}\n\nApplied.` : `${t.text}\n\nDiscarded.` };
+      if (!x.changes) return x;
+      return { ...x, pending: false, text: accept ? `${x.text}\n\nApplied.` : `${x.text}\n\nDiscarded.` };
     }));
     game?.clearPreview();
   };

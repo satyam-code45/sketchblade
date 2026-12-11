@@ -59,3 +59,14 @@ test("origin offsets every shape", () => {
   const rect = out.find((s) => s.type === "rect") as { x: number; y: number };
   assert.deepEqual([rect.x, rect.y], [500, 300]);
 });
+
+test("assistant shapes carry no colour or fill, so they use the board's ink", () => {
+  const out = compileDiagram(
+    { title: "T", elements: [node("a"), node("b", { x: 400 })], connections: [{ id: "e", from: "a", to: "b", label: "go" }] },
+    { x: 0, y: 0 },
+  );
+  for (const s of out) {
+    assert.equal((s as { color?: string }).color, undefined, `${s.type} has a colour`);
+    assert.equal((s as { fillColor?: string }).fillColor, undefined, `${s.type} has a fill`);
+  }
+});

@@ -1,5 +1,5 @@
 import type { Shape } from "..";
-import type { Diagram, DiagramNode, Theme } from "@repo/ai";
+import type { Diagram, DiagramNode } from "@repo/ai";
 
 const LABEL_SIZE = 16;
 const TITLE_SIZE = 28;
@@ -49,10 +49,10 @@ export function anchorPoints(from: DiagramNode, to: DiagramNode, o: { x: number;
 export function compileDiagram(
   diagram: Diagram,
   origin: { x: number; y: number },
-  theme: Theme = "light",
 ): Shape[] {
-  const dark = theme === "dark";
-  const EDGE_COLOR = dark ? "#94a3b8" : "#64748b";
+  // No colour and no fill on anything the assistant draws: the renderer then
+  // uses the board's own ink (white on dark, black on light), so labels can
+  // never vanish into a fill, and the drawing follows a theme switch.
   const shapes: Shape[] = [];
 
   if (diagram.title) {
@@ -62,7 +62,6 @@ export function compileDiagram(
       y: origin.y - 34,
       text: diagram.title,
       fontSize: TITLE_SIZE,
-      color: dark ? "#e2e8f0" : "#0f172a",
     });
   }
 
@@ -79,16 +78,12 @@ export function compileDiagram(
         centerY: y + height / 2,
         rx: width / 2,
         ry: height / 2,
-        color: node.stroke,
-        fillColor: node.fill,
         strokeWidth: 2,
       });
     } else {
       shapes.push({
         type: node.type === "diamond" ? "diamond" : "rect",
         x, y, width, height,
-        color: node.stroke,
-        fillColor: node.fill,
         strokeWidth: 2,
       });
     }
@@ -104,7 +99,6 @@ export function compileDiagram(
         y: blockTop + i * LINE_HEIGHT,
         text: line,
         fontSize: LABEL_SIZE,
-        color: node.stroke,
       });
     });
   }
@@ -120,7 +114,6 @@ export function compileDiagram(
       type: "arrow",
       startX: p.startX, startY: p.startY,
       endX: p.endX, endY: p.endY,
-      color: EDGE_COLOR,
       strokeWidth: 2,
     });
 
@@ -131,7 +124,6 @@ export function compileDiagram(
         y: (p.startY + p.endY) / 2 - 6,
         text: edge.label,
         fontSize: 14,
-        color: EDGE_COLOR,
       });
     }
   }
