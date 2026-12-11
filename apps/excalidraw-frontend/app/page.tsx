@@ -12,6 +12,7 @@ import StrokeStack from "@/components/StrokeStack";
 import TryPencil from "@/components/TryPencil";
 import { Button } from "@/components/ui/button";
 import { HeroCta } from "@/components/HeroCta";
+import { SignedInRedirect } from "@/components/SignedInRedirect";
 
 const REPO = "https://github.com/satyam-code45/sketchblade";
 
@@ -20,6 +21,8 @@ const REPO = "https://github.com/satyam-code45/sketchblade";
 export default function Page() {
   return (
     <div className="paper min-h-screen bg-background text-foreground">
+      {/* Opening the site signed in goes to your rooms; /home shows this page regardless. */}
+      <SignedInRedirect path="/" />
       <ScrollReveal />
       <Navbar />
 
