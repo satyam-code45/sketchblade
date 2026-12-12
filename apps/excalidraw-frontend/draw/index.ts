@@ -245,7 +245,8 @@ export class Game {
     const nextW = Math.max(1, Math.round(w * dpr));
     const nextH = Math.max(1, Math.round(h * dpr));
 
-    if (this.canvas.width === nextW && this.canvas.height === nextH && this.dpr === dpr) return;
+    // compare our own size, the canvas element may already be sized by a previous instance
+    if (this.logicalWidth === w && this.logicalHeight === h && this.dpr === dpr) return;
 
     this.dpr = dpr;
     this.logicalWidth = w;
